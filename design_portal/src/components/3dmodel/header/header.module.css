@@ -867,3 +867,12 @@
     animation: none;
   }
 }
+
+.versionInput {
+  width: 100%;
+  padding: 0.2rem 0.4rem;
+  font-family: var(--bv-font);
+  font-size: 0.65rem;
+  border: 1px solid var(--bv-primary);
+  border-radius: 0.35rem;
+}

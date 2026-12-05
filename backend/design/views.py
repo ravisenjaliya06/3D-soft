@@ -557,6 +557,34 @@ class DesignVersionViewSet(ModelViewSet):
         )
 
 
+class DesignVersionNameViewSet(ModelViewSet):
+    """Rename a saved version of a design."""
+
+    permission_classes = [Designer]
+    http_method_names = [PUT.lower()]
+
+    def update(
+        self: "DesignVersionNameViewSet", request: Request, version_id: str
+    ) -> Response:
+        version = DesignVersion.objects.filter(
+            id=version_id,
+            design__organization=request.user.selected_organization,
+        ).first()
+        if not version:
+            return Response({"detail": "Version not found"}, status=HTTP_404_NOT_FOUND)
+
+        name = str(request.data.get("name") or "").strip()
+        if len(name) > 100:
+            return Response(
+                {"detail": "Use 100 characters or less."},
+                status=HTTP_400_BAD_REQUEST,
+            )
+        # An empty name goes back to the default (the design's own name).
+        version.name = name or None
+        version.save()
+        return Response(DesignVersionSerializer(version).data, status=HTTP_200_OK)
+
+
 class DesignCatalogViewSet(ModelViewSet):
     # Use Designer permission so ghost impersonation rules apply consistently
     # (view-only ghosts cannot write; full ghosts can write while impersonating).

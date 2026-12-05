@@ -107,6 +107,25 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
     }
   };
 
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+
+  const handleRenameVersion = async () => {
+    if (!renaming) return;
+    const { id, name } = renaming;
+    setRenaming(null);
+    try {
+      const response = await commonService.put(API_ENDPOINT.RENAME_DESIGN_VERSION(id), { name });
+      if (response?.status !== 200) throw new Error('rename failed');
+      await fetchDesigns();
+    } catch {
+      notify('Could not rename the version. Try again.');
+    }
+  };
+
+  /** The name the user gave a version, if any (new versions carry the design's name). */
+  const getCustomName = (name?: string) =>
+    name && name !== designDetail?.design_name ? name : '';
+
   const getVersionName = (vId: string) => {
     if (!designDetail?.versions) return 'Version';
     const totalVersions = designDetail.versions.length;
@@ -860,8 +879,37 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
                     >
                       <div className={styles.versionInfo}>
                         <span>{getVersionName(v.id)}</span>
-                        <span className={styles.versionId}>{v.id}</span>
+                        {renaming?.id === v.id ? (
+                          <input
+                            autoFocus
+                            className={styles.versionInput}
+                            value={renaming.name}
+                            maxLength={100}
+                            placeholder="Version name, then Enter"
+                            aria-label="Version name"
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => setRenaming({ id: v.id, name: e.target.value })}
+                            onKeyDown={(e) => {
+                              e.stopPropagation();
+                              if (e.key === 'Enter') handleRenameVersion();
+                              if (e.key === 'Escape') setRenaming(null);
+                            }}
+                          />
+                        ) : (
+                          <span className={styles.versionId}>{getCustomName(v.name) || v.id}</span>
+                        )}
                       </div>
+                      <button
+                        type="button"
+                        className={styles.makeLatestButton}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setRenaming({ id: v.id, name: getCustomName(v.name) });
+                        }}
+                        title="Rename this version"
+                      >
+                        Rename
+                      </button>
                       <button
                         className={styles.makeLatestButton}
                         onClick={(e) => handleMakeLatest(v.id, e)}

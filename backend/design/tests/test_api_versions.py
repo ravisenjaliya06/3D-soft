@@ -112,3 +112,21 @@ class DesignVersionsAPITestCase(APIBaseTestCase):
         self.assertEqual(stale.status_code, status.HTTP_400_BAD_REQUEST)
         names = DesignCatalog.objects.filter(version_id=version_id)
         self.assertEqual([c.name for c in names], ["two"])
+
+    def test_rename_version(self: "DesignVersionsAPITestCase") -> None:
+        version = new_design_version(database=DEFAULT_DATABASE, design=self.design)
+        headers = self.get_headers
+        url = reverse("design_version_name", args=[version.id])
+
+        def rename(name: str) -> object:
+            return self.client.put(url, {"name": name}, format="json", headers=headers)
+
+        self.assertEqual(rename("  Client option A  ").status_code, status.HTTP_200_OK)
+        version.refresh_from_db()
+        self.assertEqual(version.name, "Client option A")
+
+        self.assertEqual(rename("x" * 101).status_code, status.HTTP_400_BAD_REQUEST)
+
+        rename("")
+        version.refresh_from_db()
+        self.assertEqual(version.name, self.design.design_name)

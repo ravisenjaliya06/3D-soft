@@ -5,6 +5,7 @@ from django.urls import path
 from design.views import (
     DesignCatalogViewSet,
     DesignSettingViewset,
+    DesignVersionNameViewSet,
     DesignVersionViewSet,
     DesignViewset,
     NestAPIViewset,
@@ -38,6 +39,11 @@ urlpatterns = [
         "versions/",
         DesignVersionViewSet.as_view({"get": "list"}),
         name="design_versions",
+    ),
+    path(
+        "versions/<uuid:version_id>/",
+        DesignVersionNameViewSet.as_view({"put": "update"}),
+        name="design_version_name",
     ),
     # Catalogs
     path(
