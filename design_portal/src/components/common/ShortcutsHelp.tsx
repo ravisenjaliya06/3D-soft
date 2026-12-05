@@ -1,7 +1,8 @@
 import { isTypingTarget } from '@/components/3dmodel/utils/editorSession';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { LuKeyboard, LuX } from 'react-icons/lu';
 import styles from './ShortcutsHelp.module.css';
+import { useExclusivePopup } from './useExclusivePopup';
 
 const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ['Ctrl', 'S'], label: 'Save design' },
@@ -27,6 +28,8 @@ const MOUSE: { keys: string; label: string }[] = [
 /** Keyboard shortcut list for the design editor: a small button, or press "?". */
 export default function ShortcutsHelp() {
   const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  useExclusivePopup('shortcuts', open, close);
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
   useEffect(() => {

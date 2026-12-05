@@ -126,6 +126,29 @@ export class SelectObjectController {
     return this.selectedMainObject;
   }
 
+  /**
+   * Right-click: select the item under the pointer (the whole cabinet), keeping the
+   * current selection when the pointer is on it. Returns the selected cabinet, if any.
+   */
+  public selectForContextMenu(): THREE.Mesh | null {
+    const hovered = this.hoveredObject;
+    if (hovered) {
+      const topParent = this._getTopParent(hovered);
+      if (this.selectedMainObject?.userData.objectId !== topParent.userData.objectId) {
+        this.hoveredObject = topParent;
+        this._selectMainObject();
+      }
+    }
+    return this.selectedMainObject;
+  }
+
+  /** Redraws the selection outline after the selected cabinet was rotated. */
+  public refreshSelectionOutline() {
+    if (!this.selectedMainObject) return;
+    this._clearAllOutlines();
+    this._applySmallCupboardSelectOutline(this.selectedMainObject);
+  }
+
   public clearCache() {
     this.cachedTargets = [];
     this.lastCacheUpdate = 0;

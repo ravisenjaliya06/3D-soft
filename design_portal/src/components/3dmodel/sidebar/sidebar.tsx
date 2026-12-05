@@ -3,6 +3,7 @@ import { _3DMODEL, assets } from '@/svgPaths';
 import gsap from 'gsap';
 import Image from 'next/image';
 import React, { useEffect, useRef, useState } from 'react';
+import { CHANGE_MATERIAL_EVENT } from '../utils/editorSession';
 import { useDispatch, useSelector, useStore } from 'react-redux';
 import { toast } from 'react-toastify';
 import * as THREE from 'three';
@@ -847,6 +848,15 @@ const Sidebar: React.FC = () => {
     if (!isLatestVersion) return;
     setShowMaterialPopup(true);
   };
+
+  // The right-click menu opens the same popup as the sidebar button.
+  useEffect(() => {
+    const onRequest = () => {
+      if (isLatestVersion) setShowMaterialPopup(true);
+    };
+    window.addEventListener(CHANGE_MATERIAL_EVENT, onRequest);
+    return () => window.removeEventListener(CHANGE_MATERIAL_EVENT, onRequest);
+  }, [isLatestVersion]);
 
   // Helper function to check if material has texture
   const hasTextureMaterial = (materialArray?: Material[]): boolean => {

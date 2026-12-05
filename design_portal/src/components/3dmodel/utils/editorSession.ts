@@ -204,3 +204,6 @@ export function requestCopySelected() {
   window.dispatchEvent(event);
   return event.defaultPrevented;
 }
+
+/** Asks the sidebar to open the material popup for the selected item. */
+export const CHANGE_MATERIAL_EVENT = 'phinx:change-material';

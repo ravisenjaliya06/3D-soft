@@ -1,9 +1,10 @@
 import { API_ENDPOINT } from '@/services/ApiEndPoints';
 import commonService from '@/services/CommonService';
 import { useRouter } from 'next/router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { notify } from '@/components/common/notify';
+import { useExclusivePopup } from '@/components/common/useExclusivePopup';
 import {
   LuCalculator,
   LuFileDown,
@@ -16,7 +17,7 @@ import {
 import { getThreeDViewOnly } from '../design/sceneSingleton';
 import { MeshObjectData } from '../sceneCreator/interface';
 import { RootState } from '../store';
-import { buildEstimate, DEFAULT_SHEET } from '../utils/estimate';
+import { buildEstimate, cutListCsv, DEFAULT_SHEET } from '../utils/estimate';
 import { downloadQuotationPdf } from '../utils/quotationPdf';
 import { gettingDesignID, gettingVersionID } from '../utils/routeIds';
 import styles from './EstimatePanel.module.css';
@@ -31,7 +32,10 @@ const money = new Intl.NumberFormat('en-IN', {
 export default function EstimatePanel() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  useExclusivePopup('estimate', open, close);
   const [sheet, setSheet] = useState(DEFAULT_SHEET);
+  const [tab, setTab] = useState<'price' | 'cut'>('price');
   const objects = useSelector((s: RootState) => s.data.objects) as MeshObjectData[];
 
   // Sheet size of this design (Settings → nesting sheet). Read once when first opened.
@@ -109,6 +113,20 @@ export default function EstimatePanel() {
     }
   };
 
+  const handleCsv = () => {
+    if (!estimate) return;
+    // The BOM makes Excel read the file as UTF-8.
+    const blob = new Blob(['\ufeff' + cutListCsv(estimate.cutList)], {
+      type: 'text/csv;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `cut-list-${(gettingDesignID() || 'design').slice(0, 8)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <>
       <button
@@ -150,12 +168,59 @@ export default function EstimatePanel() {
             </button>
           </div>
 
+          {!isEmpty && (
+            <div className={styles.tabs} role="tablist">
+              {(['price', 'cut'] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === t}
+                  className={styles.tab}
+                  onClick={() => setTab(t)}
+                >
+                  {t === 'price' ? 'Price' : 'Cut list'}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className={styles.body}>
+            {tab === 'cut' &&
+              estimate.cutList.map((g) => (
+                <section key={g.key}>
+                  <span className={styles.section}>
+                    <LuLayers aria-hidden="true" /> {g.material}
+                    {g.thickness ? ` · ${g.thickness} mm` : ''}
+                  </span>
+                  <table className={styles.cutTable}>
+                    <thead>
+                      <tr>
+                        <th>Part</th>
+                        <th>Length × Width (mm)</th>
+                        <th>Qty</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {g.parts.map((p) => (
+                        <tr key={`${p.name}|${p.length}|${p.width}`}>
+                          <td title={p.name}>{p.name}</td>
+                          <td>
+                            {p.length} × {p.width}
+                          </td>
+                          <td>{p.qty}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+              ))}
+
             {isEmpty && (
               <p className={styles.empty}>Add furniture to the room to see its price.</p>
             )}
 
-            {estimate.sheetLines.length > 0 && (
+            {tab === 'price' && estimate.sheetLines.length > 0 && (
               <section>
                 <span className={styles.section}>
                   <LuLayers aria-hidden="true" /> Boards
@@ -183,7 +248,7 @@ export default function EstimatePanel() {
               </section>
             )}
 
-            {estimate.pieceLines.length > 0 && (
+            {tab === 'price' && estimate.pieceLines.length > 0 && (
               <section>
                 <span className={styles.section}>
                   <LuWrench aria-hidden="true" /> Hardware
@@ -209,7 +274,7 @@ export default function EstimatePanel() {
             )}
           </div>
 
-          {!isEmpty && (
+          {tab === 'price' && !isEmpty && (
             <div className={styles.totals}>
               <div>
                 <span>Subtotal</span>
@@ -226,7 +291,7 @@ export default function EstimatePanel() {
             </div>
           )}
 
-          {estimate.missingPrices > 0 && (
+          {tab === 'price' && estimate.missingPrices > 0 && (
             <button
               type="button"
               className={styles.warn}
@@ -238,7 +303,14 @@ export default function EstimatePanel() {
             </button>
           )}
 
-          {!isEmpty && (
+          {tab === 'cut' && estimate.cutList.length > 0 && (
+            <button type="button" className={styles.download} onClick={handleCsv}>
+              <LuFileDown aria-hidden="true" />
+              Download cut list (CSV)
+            </button>
+          )}
+
+          {tab === 'price' && !isEmpty && (
             <button
               type="button"
               className={styles.download}
@@ -255,7 +327,9 @@ export default function EstimatePanel() {
           )}
 
           <p className={styles.note}>
-            Approximate. The exact sheet count comes from nesting.
+            {tab === 'price'
+              ? 'Approximate. The exact sheet count comes from nesting.'
+              : 'Finished sizes from the 3D model. Check edge banding allowance before cutting.'}
           </p>
         </div>
       )}

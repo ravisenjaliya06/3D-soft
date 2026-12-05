@@ -61,7 +61,22 @@ export interface PieceLine {
   taxRate: number;
 }
 
+export interface CutPart {
+  name: string;
+  length: number; // mm
+  width: number; // mm
+  qty: number;
+}
+
+export interface CutGroup {
+  key: string;
+  material: string;
+  thickness?: number;
+  parts: CutPart[];
+}
+
 export interface Estimate {
+  cutList: CutGroup[];
   sheetLines: SheetLine[];
   pieceLines: PieceLine[];
   subtotal: number;
@@ -83,6 +98,26 @@ const prop = (props: Record<string, unknown> | undefined, camel: string, snake: 
 const priceOf = (props: Record<string, unknown> | undefined) =>
   prop(props, 'sellPrice', 'sell_price') || prop(props, 'defaultCost', 'default_cost');
 
+/** "DOUBLE_DOOR_LEFT_PLANK" → "Double door left plank". */
+const partLabel = (name?: string) => {
+  const t = (name || 'Part').replace(/[_-]+/g, ' ').replace(/\s+\d+$/, '').trim().toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
+/** Cut list as CSV text (opens in Excel). */
+export function cutListCsv(cutList: CutGroup[]) {
+  const q = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+  const rows = [['Material', 'Thickness (mm)', 'Part', 'Length (mm)', 'Width (mm)', 'Qty']
+    .map(q)
+    .join(',')];
+  cutList.forEach((g) =>
+    g.parts.forEach((p) =>
+      rows.push([g.material, g.thickness ?? '', p.name, p.length, p.width, p.qty].map(q).join(','))
+    )
+  );
+  return rows.join('\r\n');
+}
+
 export function buildEstimate(
   objects: MeshObjectData[],
   sheet: { width: number; height: number } = DEFAULT_SHEET
@@ -90,6 +125,7 @@ export function buildEstimate(
   const sheetArea = Math.max(1, sheet.width * sheet.height); // mm²
   const sheetGroups = new Map<string, SheetLine & { rawArea: number; waste: number }>();
   const pieceGroups = new Map<string, PieceLine>();
+  const cutGroups = new Map<string, CutGroup & { byPart: Map<string, CutPart> }>();
 
   for (const obj of objects) {
     const type = (obj.type || '').toLowerCase();
@@ -128,6 +164,23 @@ export function buildEstimate(
       g.rawArea += area;
       g.rate = g.rate || priceOf(props);
       sheetGroups.set(key, g);
+
+      // Cut list: identical parts (same name and size) are counted together.
+      const cut = cutGroups.get(key) || {
+        key,
+        material: board.name,
+        thickness: thickness || undefined,
+        parts: [],
+        byPart: new Map<string, CutPart>(),
+      };
+      const label = partLabel(obj.name);
+      const length = Math.round(a * 10) / 10;
+      const width = Math.round(b * 10) / 10;
+      const partKey = `${label}|${length}|${width}`;
+      const part = cut.byPart.get(partKey) || { name: label, length, width, qty: 0 };
+      part.qty += 1;
+      cut.byPart.set(partKey, part);
+      cutGroups.set(key, cut);
     } else if (piece) {
       const props = piece.properties as Record<string, unknown> | undefined;
       const key = `${piece.type}|${piece.name}`;
@@ -171,7 +224,13 @@ export function buildEstimate(
   sheetLines.sort((x, y) => y.amount - x.amount || y.sheets - x.sheets);
   pieceLines.sort((x, y) => y.amount - x.amount);
 
+  const cutList: CutGroup[] = [...cutGroups.values()].map(({ byPart, ...g }) => ({
+    ...g,
+    parts: [...byPart.values()].sort((x, y) => y.length * y.width - x.length * x.width),
+  }));
+
   return {
+    cutList,
     sheetLines,
     pieceLines,
     subtotal,

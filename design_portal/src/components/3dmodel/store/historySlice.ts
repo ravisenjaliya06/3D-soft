@@ -181,7 +181,16 @@ const restoreSnapshot =
     // Clear only runtime scene graph; do not mutate Redux via delete tools.
     clearRuntimeSceneOnly(getState().scene.scene);
 
-    dispatch(restoreDataState(snapshot.data));
+    // The rebuilt scene has new meshes, so nothing stays selected (the sidebar
+    // would otherwise keep showing the item that was selected before).
+    dispatch(
+      restoreDataState({
+        ...snapshot.data,
+        selectedObject: null,
+        selectedChildObject: null,
+        selectedInvisibleBox: null,
+      })
+    );
     dispatch(restoreActiveDesignState(snapshot.activeDesign));
     dispatch(restoreActiveItemState(snapshot.activeItem));
     dispatch(restoreDesignSettingsState(snapshot.designSettings));
