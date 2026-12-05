@@ -4,6 +4,7 @@ import { store } from '../store';
 import { removeObject, updateObject } from '../store/dataSlice';
 import { updatePlatformHolesForSink } from '../utils/holeManager';
 import { removeAllOutlines } from '../utils/outlineHelpers';
+import { DistanceGuides } from './DistanceGuides';
 import { MoveHandlerOptions } from './interface';
 
 import { MoveHandler as IMoveHandler } from './moveHandlerInterface';
@@ -26,6 +27,7 @@ export class MoveHandler implements IMoveHandler {
   private initialClickPosition: THREE.Vector3;
 
   private snapManager: SnapManager;
+  private guides = new DistanceGuides();
 
   constructor(options: MoveHandlerOptions) {
     this.raycaster = new THREE.Raycaster();
@@ -108,6 +110,7 @@ export class MoveHandler implements IMoveHandler {
       this.draggedObject.position.copy(targetLocal);
 
       this.snapManager.snapObject(this.draggedObject, this.raycaster);
+      this.guides.update(this.draggedObject, this.scene, this.camera, this.renderer.domElement);
     }
     this.mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
     this.mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
@@ -124,6 +127,7 @@ export class MoveHandler implements IMoveHandler {
   };
 
   private onMouseUp = (): THREE.Vector3 | null => {
+    this.guides.clear();
     if (this.draggedObject) {
       const finalPosition = this.draggedObject.position.clone();
 
@@ -242,6 +246,7 @@ export class MoveHandler implements IMoveHandler {
   };
 
   private cleanupEventListeners() {
+    this.guides.clear();
     window.removeEventListener('mousemove', this.onMouseMove);
     window.removeEventListener('mouseup', this.onMouseUp);
     window.removeEventListener('mousedown', this.onMouseDown);
@@ -296,6 +301,7 @@ export class MoveHandler implements IMoveHandler {
 
       // Cleanup function to remove all listeners
       const cleanup = () => {
+        this.guides.clear();
         window.removeEventListener('mousemove', onMouseMoveHandler);
         window.removeEventListener('mousedown', onMouseDownHandler);
         window.removeEventListener('mouseup', onMouseUpHandler);
