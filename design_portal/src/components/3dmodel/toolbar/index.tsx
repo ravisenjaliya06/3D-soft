@@ -59,6 +59,7 @@ import { selectIsLatestVersion } from '../store/selectors';
 import { CustomToast } from '../utils/CustomToast';
 import { gettingDesignID } from '../utils/routeIds';
 import { Datastate, IconMap } from './interface';
+import { useCatalogPicks } from './useCatalogPicks';
 import styles from './toolbar.module.css';
 
 const MODEL_CATEGORY_TO_ITEMS: Record<string, any[]> = {
@@ -247,6 +248,7 @@ const Toolbar: React.FC<ToolbarProps> = ({ threeDView, onViewModeChange, viewMod
   });
   const [isModelOpen, setIsModelOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const { tab, setTab, favourites, toggleFavourite, addRecent, applyTab } = useCatalogPicks();
   const previewRendererRef = useRef<THREE.WebGLRenderer | null>(null);
 
   /** Change the active toolbar option and open its tools */
@@ -440,6 +442,7 @@ const Toolbar: React.FC<ToolbarProps> = ({ threeDView, onViewModeChange, viewMod
 
   /** Handle selection of a cabinet item from toolbar submenu */
   const handleCabinetItemSelect = async (event: React.MouseEvent, item: MeshObjectData | any) => {
+    addRecent(item.id);
     if (shouldUseStandaloneModelFlow(item)) {
       if (!threeDView || !threeDView.scene) return;
 
@@ -1331,8 +1334,28 @@ const Toolbar: React.FC<ToolbarProps> = ({ threeDView, onViewModeChange, viewMod
                 alt="active group"
               />
             </div>
+            <div className={styles.pickTabs} role="tablist">
+              {(
+                [
+                  ['all', 'All'],
+                  ['favourite', '★ Favourite'],
+                  ['recent', 'Recent'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === id}
+                  className={tab === id ? styles.pickTabActive : styles.pickTab}
+                  onClick={() => setTab(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <div className={styles.submenuContent}>
-              {getFilteredCabinetItems(selectedFurnitureCategory).map((item) => (
+              {applyTab(getFilteredCabinetItems(selectedFurnitureCategory)).map((item) => (
                 <div
                   key={item.id}
                   className={styles.submenuItem}
@@ -1354,6 +1377,20 @@ const Toolbar: React.FC<ToolbarProps> = ({ threeDView, onViewModeChange, viewMod
                   }}
                   title={item.description || item.name}
                 >
+                  <button
+                    type="button"
+                    className={favourites.includes(item.id) ? styles.starOn : styles.star}
+                    aria-pressed={favourites.includes(item.id)}
+                    title={
+                      favourites.includes(item.id) ? 'Remove from favourites' : 'Add to favourites'
+                    }
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleFavourite(item.id);
+                    }}
+                  >
+                    ★
+                  </button>
                   <span className={styles.submenuPlace} aria-hidden="true">
                     + Add
                   </span>
@@ -1382,9 +1419,13 @@ const Toolbar: React.FC<ToolbarProps> = ({ threeDView, onViewModeChange, viewMod
                   <span>{formatEnumLabel(item.name)}</span>
                 </div>
               ))}
-              {getFilteredCabinetItems(selectedFurnitureCategory).length === 0 && (
+              {applyTab(getFilteredCabinetItems(selectedFurnitureCategory)).length === 0 && (
                 <div className={styles.noItems}>
-                  No items available for {selectedFurnitureCategory}
+                  {tab === 'favourite'
+                    ? 'Click ★ on an item to keep it here.'
+                    : tab === 'recent'
+                      ? 'Items you add will show here.'
+                      : `No items available for ${selectedFurnitureCategory}`}
                 </div>
               )}
             </div>
