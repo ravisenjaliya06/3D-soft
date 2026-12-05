@@ -1,3 +1,4 @@
+import { SHOW_GUIDE_EVENT } from '@/components/3dmodel/design/Onboarding';
 import { isTypingTarget } from '@/components/3dmodel/utils/editorSession';
 import { useCallback, useEffect, useState } from 'react';
 import { LuKeyboard, LuX } from 'react-icons/lu';
@@ -98,6 +99,17 @@ export default function ShortcutsHelp() {
               </li>
             ))}
           </ul>
+
+          <button
+            type="button"
+            className={styles.guide}
+            onClick={() => {
+              setOpen(false);
+              window.dispatchEvent(new Event(SHOW_GUIDE_EVENT));
+            }}
+          >
+            Show getting started guide
+          </button>
 
           <span className={styles.section}>Mouse</span>
           <ul className={styles.list}>

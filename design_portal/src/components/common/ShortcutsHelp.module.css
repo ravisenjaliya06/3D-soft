@@ -158,3 +158,16 @@
     animation: none;
   }
 }
+
+.guide {
+  margin: 0.4rem 0.8rem;
+  padding: 0.4rem;
+  font-family: var(--bv-font);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--bv-primary);
+  background: transparent;
+  border: 1px solid var(--bv-border);
+  border-radius: var(--bv-radius-pill);
+  cursor: pointer;
+}

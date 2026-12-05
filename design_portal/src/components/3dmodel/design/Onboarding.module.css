@@ -1,0 +1,60 @@
+.card {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 1400;
+  width: min(22rem, calc(100vw - 2rem));
+  padding: 1.1rem 1.2rem;
+  font-family: var(--bv-font);
+  background: var(--bv-surface);
+  border: 1px solid var(--bv-border);
+  border-radius: 1rem;
+  box-shadow: 0 1.4rem 3rem rgba(4, 30, 40, 0.28);
+  transform: translate(-50%, -50%);
+}
+
+.count {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--bv-primary);
+  opacity: 0.75;
+}
+
+.card h3 {
+  margin: 0.35rem 0;
+  font-size: 1rem;
+  color: var(--bv-primary);
+}
+
+.card p {
+  margin: 0 0 1rem;
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.actions button {
+  padding: 0.45rem 0.9rem;
+  font-family: var(--bv-font);
+  font-size: 0.7rem;
+  font-weight: 700;
+  border-radius: var(--bv-radius-pill);
+  cursor: pointer;
+}
+
+.skip {
+  color: var(--bv-primary);
+  background: transparent;
+  border: 1px solid var(--bv-border);
+}
+
+.next {
+  color: var(--bv-on-primary);
+  background: var(--bv-primary);
+  border: 1px solid var(--bv-primary);
+}

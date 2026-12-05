@@ -16,6 +16,7 @@ import { deleteObject } from '../sceneCreator/utils';
 import ContextMenu from './ContextMenu';
 import ItemList from './ItemList';
 import MultiSelect from './MultiSelect';
+import Onboarding from './Onboarding';
 import { store } from '../store';
 import { setHoverdMesh, updateObject } from '../store/dataSlice';
 import { setScene } from '../store/sceneSlice';
@@ -510,6 +511,7 @@ const Design: React.FC<DesignProps> = ({ setDesign3D }) => {
       <MultiSelect design3D={design3D} canEdit={isLatestVersion} />
       <ItemList design3D={design3D} />
       <ShortcutsHelp />
+      <Onboarding />
       <EstimatePanel />
       {showSavePopup && (
         <SaveToLibraryPopup
