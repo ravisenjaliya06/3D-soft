@@ -1,8 +1,8 @@
-OTP_VERIFICATION_EMAIL_SUBJECT = "Bravento: Confirm Your Account with OTP"
-WELCOME_EMAIL_SUBJECT = "Welcome to Bravento"
-FORGOT_EMAIL_SUBJECT = "Bravento: Forgot Your Password"
+OTP_VERIFICATION_EMAIL_SUBJECT = "Phinx: Confirm Your Account with OTP"
+WELCOME_EMAIL_SUBJECT = "Welcome to Phinx"
+FORGOT_EMAIL_SUBJECT = "Phinx: Forgot Your Password"
 FORGOT_PASSWORD_TOKEN_EXPIRE_TIME = 10
-ADMIN_REGISTRATION_NOTIFICATION_SUBJECT = "Bravento: New User Registered"
+ADMIN_REGISTRATION_NOTIFICATION_SUBJECT = "Phinx: New User Registered"
 MOBILE_NUMBER_LENGTH = 10
 
 GET = "GET"

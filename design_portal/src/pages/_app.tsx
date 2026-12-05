@@ -73,7 +73,7 @@ export default function MyApp({ Component, pageProps }: AppProps) {
               />
               {!isDesignPage && !isMaterialPage && !isCatalogPage && is2dPage && (
                 <div className="fixed-image">
-                  <img src={assets.brevento_background_logo} alt="Background" />
+                  <img src={assets.phinxMark} alt="" width={180} style={{ opacity: 0.12 }} />
                 </div>
               )}
             </main>
