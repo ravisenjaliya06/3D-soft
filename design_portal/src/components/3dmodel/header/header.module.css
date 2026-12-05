@@ -430,36 +430,13 @@
   box-shadow: 0 0.3rem 1rem var(--bv-accent-glow);
 }
 
-/* "View Render" + options chevron share one button */
-.renderSplit {
-  gap: 0;
-  padding: 0;
-}
-
-.renderSplitMain {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  height: 100%;
-  padding: 0 0.8rem !important;
-  border-right: 1px solid rgba(255, 255, 255, 0.25);
-}
-
-.renderSplitToggle {
-  display: flex;
-  align-items: center;
-  height: 100%;
-  padding: 0 0.55rem;
-  color: var(--bv-on-accent);
-}
-
 .disabled {
   cursor: not-allowed !important;
   opacity: 0.45;
   filter: grayscale(0.6);
 }
 
-/* Account + render menus */
+/* Account menu */
 
 .menuAnchor {
   position: relative;
@@ -467,8 +444,7 @@
   flex-shrink: 0;
 }
 
-.dropdownMenuProfile,
-.dropdownMenuRender {
+.dropdownMenuProfile {
   position: absolute;
   top: calc(100% + 0.7rem);
   right: 0;
@@ -486,10 +462,6 @@
   width: 11rem;
 }
 
-.dropdownMenuRender {
-  width: 12rem;
-}
-
 .ProfiledropdownList {
   display: flex;
   flex-direction: column;
@@ -500,8 +472,7 @@
   list-style-type: none;
 }
 
-.dropdownMenuProfile li,
-.dropdownMenuRender li {
+.dropdownMenuProfile li {
   box-sizing: border-box;
   width: 100%;
   padding: 0.55rem 0.7rem;
@@ -515,8 +486,7 @@
   transition: background-color var(--bv-ease);
 }
 
-.dropdownMenuProfile li:hover,
-.dropdownMenuRender li:hover {
+.dropdownMenuProfile li:hover {
   background-color: var(--bv-surface-2);
 }
 

@@ -16,7 +16,7 @@ import {
 import { useSelector } from 'react-redux';
 import { getThreeDViewOnly } from '../design/sceneSingleton';
 import { MeshObjectData } from '../sceneCreator/interface';
-import { RootState } from '../store';
+import { RootState, store } from '../store';
 import { buildEstimate, cutListCsv, DEFAULT_SHEET } from '../utils/estimate';
 import { downloadQuotationPdf, quotationPdfBlob } from '../utils/quotationPdf';
 import { gettingDesignID, gettingVersionID } from '../utils/routeIds';
@@ -112,7 +112,10 @@ export default function EstimatePanel() {
     if (!estimate || !designId || !view?.scene) throw new Error('Design not ready');
     const info = await quotationInfo(designId);
     return {
-      model: await exportSceneForShare(view.scene),
+      model: await exportSceneForShare(
+        view.scene,
+        store.getState().data.objects as MeshObjectData[]
+      ),
       pdf: quotationPdfBlob(estimate, info),
       total: estimate.total,
       company: info.companyName || '',

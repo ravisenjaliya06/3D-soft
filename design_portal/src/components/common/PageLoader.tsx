@@ -9,7 +9,6 @@ const PAGE_MAX_VISIBLE_MS = 15000;
 
 const sceneFor = (path: string): { scene: PhinxLoaderScene; label: string } => {
   const p = path.split('?')[0];
-  if (p.startsWith('/rendering')) return { scene: 'lamp', label: 'Setting up the render studio…' };
   if (p.includes('nesting') || p.startsWith('/mes'))
     return { scene: 'sheet', label: 'Preparing production…' };
   if (p.startsWith('/designs') || p.startsWith('/template'))

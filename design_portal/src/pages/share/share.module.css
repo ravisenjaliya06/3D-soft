@@ -76,6 +76,21 @@
 
 .hint {
   bottom: 1rem;
-  white-space: nowrap;
+  width: max-content;
+  max-width: calc(100% - 32px);
   opacity: 0.85;
+}
+
+.openAll {
+  position: absolute;
+  right: 1rem;
+  bottom: 4rem;
+  padding: 0.55rem 1.1rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #fff;
+  background: var(--bv-primary);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
 }

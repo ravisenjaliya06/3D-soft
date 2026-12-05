@@ -12,8 +12,6 @@ export function notify(message: string, appearance: 'error' | 'success' = 'error
     position: 'top-right',
     toastId: message,
     containerId: 'global',
-    className:
-      '!overflow-hidden !rounded-[0.75rem] !border !border-[var(--primary-color)] !bg-white !p-0',
     style: { padding: 0, minHeight: 'auto' },
   });
 }

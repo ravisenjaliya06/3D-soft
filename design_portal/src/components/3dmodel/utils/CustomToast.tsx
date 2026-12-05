@@ -26,7 +26,7 @@ export const CustomToast = ({
       </div>
 
       {/* Message */}
-      <p className="m-0 flex-1 font-[family-name:var(--bv-font)] text-[0.8rem] leading-[1.1rem] font-semibold text-[var(--bv-text)]">
+      <p className="m-0 flex-1 font-[family-name:var(--bv-font)] text-[13px] leading-[18px] font-semibold text-[var(--bv-text)]">
         {message}
       </p>
     </div>

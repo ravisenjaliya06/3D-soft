@@ -1,0 +1,59 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: #e9e7e3;
+}
+
+.canvas {
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+.close,
+.openAll,
+.hint {
+  position: absolute;
+  border-radius: 999px;
+  background: rgba(20, 28, 26, 0.78);
+  color: #fff;
+  font-size: 13px;
+}
+
+.close {
+  top: 16px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border: 0;
+  cursor: pointer;
+}
+
+.openAll {
+  top: 16px;
+  left: 16px;
+  padding: 8px 16px;
+  border: 0;
+  cursor: pointer;
+}
+
+.hint {
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  text-align: center;
+  pointer-events: none;
+}
+
+.problem {
+  position: absolute;
+  top: 45%;
+  width: 100%;
+  text-align: center;
+}

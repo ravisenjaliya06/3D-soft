@@ -1,9 +1,9 @@
+import { createViewer } from '@/components/3dmodel/render/createViewer';
 import axios from 'axios';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import styles from './share.module.css';
 
@@ -19,62 +19,42 @@ interface Shared {
 
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
 
-/** Shows the model; returns a function that frees everything. */
-function startViewer(host: HTMLDivElement, url: string, onDone: (ok: boolean) => void) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  host.appendChild(renderer.domElement);
+/** Loads the model into the same view as the editor's Render View. */
+function startViewer(
+  host: HTMLDivElement,
+  url: string,
+  onDone: (viewer: ReturnType<typeof createViewer>) => void
+) {
+  let viewer: ReturnType<typeof createViewer> = null;
+  let model: THREE.Object3D | null = null;
+  let stopped = false;
 
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xe7e3dc);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8d8578, 2.2));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.2);
-  sun.position.set(3, 6, 5);
-  scene.add(sun);
-
-  const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 200);
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-
-  const resize = () => {
-    const { clientWidth: w, clientHeight: h } = host;
-    renderer.setSize(w, h);
-    camera.aspect = w / Math.max(h, 1);
-    camera.updateProjectionMatrix();
-  };
-  resize();
-  const observer = new ResizeObserver(resize);
-  observer.observe(host);
+  const free = () =>
+    model?.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return;
+      node.geometry.dispose();
+      [node.material].flat().forEach((m) => {
+        (m as THREE.MeshStandardMaterial).map?.dispose();
+        m.dispose();
+      });
+    });
 
   new GLTFLoader().load(
     url,
     (gltf) => {
-      scene.add(gltf.scene);
-      const box = new THREE.Box3().setFromObject(gltf.scene);
-      const center = box.getCenter(new THREE.Vector3());
-      const size = box.getSize(new THREE.Vector3()).length() || 5;
-      controls.target.copy(center);
-      camera.position.set(center.x, center.y + size * 0.3, center.z + size * 0.8);
-      onDone(true);
+      model = gltf.scene;
+      if (stopped) return free();
+      viewer = createViewer(host, model);
+      onDone(viewer);
     },
     undefined,
-    () => onDone(false)
+    () => !stopped && onDone(null)
   );
 
-  renderer.setAnimationLoop(() => {
-    controls.update();
-    renderer.render(scene, camera);
-  });
-
   return () => {
-    renderer.setAnimationLoop(null);
-    observer.disconnect();
-    controls.dispose();
-    scene.traverse((node) => {
-      if (node instanceof THREE.Mesh) node.geometry.dispose();
-    });
-    renderer.dispose();
-    renderer.domElement.remove();
+    stopped = true;
+    viewer?.dispose();
+    free();
   };
 }
 
@@ -84,6 +64,8 @@ export default function SharedDesign() {
   const [design, setDesign] = useState<Shared | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [allOpen, setAllOpen] = useState(false);
+  const [viewer, setViewer] = useState<ReturnType<typeof createViewer>>(null);
 
   useEffect(() => {
     if (!token) return;
@@ -101,9 +83,10 @@ export default function SharedDesign() {
 
   useEffect(() => {
     if (!design || !token || !host.current) return;
-    return startViewer(host.current, `${API}${encodeURIComponent(token)}/model/`, (ok) => {
+    return startViewer(host.current, `${API}${encodeURIComponent(token)}/model/`, (loaded) => {
+      setViewer(loaded);
       setLoading(false);
-      if (!ok) setError('The 3D view could not be loaded. Reload the page.');
+      if (!loaded) setError('The 3D view could not be loaded. Reload the page.');
     });
   }, [design, token]);
 
@@ -128,9 +111,24 @@ export default function SharedDesign() {
         </header>
       )}
       <div ref={host} className={styles.viewer} />
+      {viewer?.hasMovers && (
+        <button
+          type="button"
+          className={styles.openAll}
+          onClick={() => {
+            viewer.setAll(!allOpen);
+            setAllOpen(!allOpen);
+          }}
+        >
+          {allOpen ? 'Close all' : 'Open all'}
+        </button>
+      )}
       {(error || loading) && <p className={styles.message}>{error || 'Loading the design…'}</p>}
       {design && !error && (
-        <p className={styles.hint}>Drag to turn · Scroll or pinch to zoom · Right-drag to move</p>
+        <p className={styles.hint}>
+          Tap a door or drawer to open · Double click to go closer · Drag to turn · Scroll or pinch
+          to zoom
+        </p>
       )}
     </div>
   );

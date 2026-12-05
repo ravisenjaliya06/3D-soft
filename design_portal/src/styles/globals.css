@@ -216,7 +216,6 @@ button {
   z-index: 2147483647;
 }
 
-.bravento-toast.Toastify__toast,
 /* ── 3D editor frame v2 ───────────────────────────────────────
    Shared sizes for the editor's dark "L" frame (top bar + rail)
    and the docked inspector on the right. */
@@ -734,6 +733,7 @@ button {
   transform: translateY(-1px);
 }
 
+.bravento-toast.Toastify__toast,
 .bv-editor .Toastify__toast {
   min-height: 0;
   padding: 0.85rem 1rem;

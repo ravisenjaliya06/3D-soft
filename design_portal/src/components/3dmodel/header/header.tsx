@@ -8,20 +8,21 @@ import Fullscreen from '@mui/icons-material/Fullscreen';
 import FullscreenExit from '@mui/icons-material/FullscreenExit';
 import Cookies from 'js-cookie';
 import type React from 'react';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   LuArrowLeft,
+  LuBox,
   LuChevronDown,
   LuGitBranch,
   LuGrid2X2,
-  LuImage,
   LuUserRound,
 } from 'react-icons/lu';
 import { useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import { UnknownAction } from 'redux';
-import * as THREE from 'three';
+import { rekeyDesignScene } from '../design/sceneSingleton';
 import { Design, HeaderProps } from '../interface';
+import RenderView from '../render/RenderView';
 import { ObjectsSaver } from '../sceneCreator/tools/objectSaver';
 import { CabinetMotionController } from '../sceneCreator/tools/openCloseTool';
 import { deleteObject } from '../sceneCreator/utils';
@@ -44,16 +45,17 @@ import {
   selectHeaderMinifixDistance,
   selectIsLatestVersion,
 } from '../store/selectors';
-import { findOverlappingItems } from '../utils/overlapCheck';
-import { rekeyDesignScene } from '../design/sceneSingleton';
 import { CustomToast } from '../utils/CustomToast';
 import { hasUnsavedChanges, markSaved, subscribeUnsaved } from '../utils/editorSession';
+import { findOverlappingItems } from '../utils/overlapCheck';
 import { parseDesignIdsFromPathname } from '../utils/routeIds';
 import styles from './header.module.css';
 
 const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
   const isUnsaved = useSyncExternalStore(subscribeUnsaved, hasUnsavedChanges, () => false);
   const dispatch = useDispatch();
+  const [isRenderViewOpen, setIsRenderViewOpen] = useState(false);
+  const closeRenderView = useCallback(() => setIsRenderViewOpen(false), []);
   const globalDoorsOpen = useSelector((state: RootState) => state.data.globalDoorsOpen);
   const history = useSelector((state: RootState) => state.history);
 
@@ -123,8 +125,7 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
   };
 
   /** The name the user gave a version, if any (new versions carry the design's name). */
-  const getCustomName = (name?: string) =>
-    name && name !== designDetail?.design_name ? name : '';
+  const getCustomName = (name?: string) => (name && name !== designDetail?.design_name ? name : '');
 
   const getVersionName = (vId: string) => {
     if (!designDetail?.versions) return 'Version';
@@ -224,13 +225,10 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
   };
 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isRenderDropdownOpen, setIsRenderDropdownOpen] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const dropdownButtonRef = useRef<HTMLButtonElement | null>(null);
-  const renderDropdownRef = useRef<HTMLDivElement | null>(null);
-  const renderDropdownButtonRef = useRef<HTMLDivElement | null>(null);
   const [showSettingsPopup, setShowSettingsPopup] = useState(false);
   const [minifixDistance, setMinifixDistance] = useState(resolvedMinifixDistance);
   const [minifixDiameterHole, setMinifixDiameterHole] = useState(resolvedMinifixDiameterHole);
@@ -305,15 +303,6 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
         !dropdownButtonRef.current.contains(event.target as Node)
       ) {
         setIsDropdownOpen(false);
-      }
-
-      if (
-        renderDropdownRef.current &&
-        !renderDropdownRef.current.contains(event.target as Node) &&
-        renderDropdownButtonRef.current &&
-        !renderDropdownButtonRef.current.contains(event.target as Node)
-      ) {
-        setIsRenderDropdownOpen(false);
       }
 
       if (
@@ -458,148 +447,6 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
     }
   };
 
-  const handleRender = async () => {
-    if (!design3D || !design3D.renderer || !designId) return;
-
-    setIsLoading(true);
-    try {
-      await commonService.put(API_ENDPOINT.UPDATE_DESIGN_DETAILS(designId), {
-        rendering_project_id: null,
-      });
-      await commonService.post(API_ENDPOINT.CLEAR_RENDER_IMAGES(designId), {});
-
-      // Ensure world matrices are updated before computing bounds
-      design3D.scene.updateMatrixWorld(true);
-
-      const box = new THREE.Box3();
-      design3D.scene.traverseVisible((child: any) => {
-        if (child.isMesh && child.geometry) {
-          // Ignore known helper/background names
-          const name = (child.name || '').toLowerCase();
-          if (name.includes('grid') || name.includes('helper')) {
-            return;
-          }
-
-          if (!child.geometry.boundingBox) {
-            child.geometry.computeBoundingBox();
-          }
-          if (child.geometry.boundingBox) {
-            const childBox = new THREE.Box3().copy(child.geometry.boundingBox);
-            childBox.applyMatrix4(child.matrixWorld);
-
-            const childSize = new THREE.Vector3();
-            childBox.getSize(childSize);
-            if (childSize.x < 100000 && childSize.y < 100000 && childSize.z < 100000) {
-              box.union(childBox);
-            }
-          }
-        }
-      });
-
-      if (box.isEmpty()) {
-        notify('Scene is empty');
-        setIsLoading(false);
-        return;
-      }
-
-      const center = new THREE.Vector3();
-      box.getCenter(center);
-      const size = new THREE.Vector3();
-      box.getSize(size);
-
-      const maxDim = Math.max(size.x, size.y, size.z);
-      const isPersp = (design3D.camera as any).isPerspectiveCamera;
-      const fov = isPersp
-        ? (design3D.camera as THREE.PerspectiveCamera).fov * (Math.PI / 180)
-        : Math.PI / 4;
-
-      // Calculate appropriate distance to fit maxDim with a slight margin
-      let cameraZ = Math.abs(maxDim / 2 / Math.tan(fov / 2));
-      cameraZ *= 0.95;
-
-      const originalPosition = design3D.camera.position.clone();
-      const originalTarget = design3D.controls.target.clone();
-
-      design3D.controls.target.copy(center);
-
-      const angles = [
-        { name: 'front', pos: new THREE.Vector3(center.x, center.y, center.z + cameraZ) },
-
-        // NOTE: Currently, comment this. because render API allow only three image.
-        // { name: 'back', pos: new THREE.Vector3(center.x, center.y, center.z - cameraZ) },
-        // { name: 'left', pos: new THREE.Vector3(center.x - cameraZ, center.y, center.z) },
-        // { name: 'right', pos: new THREE.Vector3(center.x + cameraZ, center.y, center.z) },
-        { name: 'top', pos: new THREE.Vector3(center.x, center.y + cameraZ, center.z) },
-        {
-          name: 'isometric',
-          pos: new THREE.Vector3(
-            center.x + cameraZ * 0.7,
-            center.y + cameraZ * 0.7,
-            center.z + cameraZ * 0.7
-          ),
-        },
-      ];
-
-      const raycaster = new THREE.Raycaster();
-      let capturedAnglesCount = 0;
-
-      for (let i = 0; i < angles.length; i++) {
-        const angle = angles[i];
-        design3D.camera.position.copy(angle.pos);
-        design3D.camera.lookAt(center);
-        design3D.controls.update();
-
-        // Check for wall interference
-        raycaster.setFromCamera(new THREE.Vector2(0, 0), design3D.camera);
-        const intersects = raycaster.intersectObjects(design3D.scene.children, true);
-
-        let isBlockedByWall = false;
-        if (intersects.length > 0) {
-          const firstHit = intersects[0].object;
-          if (firstHit.userData?.type === 'wall' || firstHit.name.toLowerCase().includes('wall')) {
-            isBlockedByWall = true;
-          }
-        }
-
-        if (isBlockedByWall) {
-          continue;
-        }
-
-        design3D.renderer.render(design3D.scene, design3D.camera);
-
-        const dataURL = design3D.renderer.domElement.toDataURL('image/png');
-        const res = await fetch(dataURL);
-        const blob = await res.blob();
-
-        const formData = new FormData();
-        formData.append('image', blob, `${angle.name}.png`);
-
-        await commonService.post(API_ENDPOINT.UPLOAD_RENDER_IMAGE(designId), formData);
-        capturedAnglesCount++;
-      }
-
-      design3D.camera.position.copy(originalPosition);
-      design3D.controls.target.copy(originalTarget);
-      design3D.controls.update();
-
-      if (capturedAnglesCount === 0) {
-        notify(
-          'Could not capture any angles clearly (all blocked by walls). Please adjust walls or scene.'
-        );
-      } else {
-        router.push(`/rendering/?designId=${designId}`);
-      }
-    } catch (error) {
-      console.error('Error during rendering', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleGoToRender = () => {
-    router.push(`/rendering/?designId=${designId}`);
-  };
-
   const handleScreenshot = () => {
     /** Captures a screenshot of the 3D scene and downloads it as a PNG file. */
 
@@ -694,9 +541,7 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
         ({ closeToast }) => (
           <CustomToast
             appearance="success"
-            message={
-              overwrite ? `${versionLabel} saved.` : `Design saved as ${versionLabel}.`
-            }
+            message={overwrite ? `${versionLabel} saved.` : `Design saved as ${versionLabel}.`}
             closeToast={closeToast}
           />
         ),
@@ -996,68 +841,22 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
             <p>Nesting</p>
           </div>
 
-          <div className={styles.menuAnchor}>
-            {designDetail && (designDetail as any).rendering_project_id ? (
-              <div
-                className={`${styles.nestingbutton} ${styles.renderButton} ${styles.renderSplit} ${!isLatestVersion ? styles.disabled : ''}`}
-              >
-                <p
-                  onClick={isLatestVersion ? handleGoToRender : undefined}
-                  className={styles.renderSplitMain}
-                  style={{ cursor: isLatestVersion ? 'pointer' : 'not-allowed' }}
-                >
-                  <LuImage aria-hidden="true" />
-                  View Render
-                </p>
-                <div
-                  ref={renderDropdownButtonRef}
-                  onClick={
-                    isLatestVersion ? () => setIsRenderDropdownOpen((prev) => !prev) : undefined
-                  }
-                  className={styles.renderSplitToggle}
-                  style={{ cursor: isLatestVersion ? 'pointer' : 'not-allowed' }}
-                  title={isLatestVersion ? 'Render options' : 'View only mode'}
-                >
-                  <LuChevronDown aria-hidden="true" />
-                </div>
-              </div>
-            ) : (
-              <div
-                className={`${styles.nestingbutton} ${styles.renderButton} ${!isLatestVersion ? styles.disabled : ''}`}
-                onClick={isLatestVersion ? handleRender : undefined}
-              >
-                <LuImage aria-hidden="true" />
-                <p>Render</p>
-              </div>
-            )}
-            {isRenderDropdownOpen && (
-              <div className={styles.dropdownMenuRender} ref={renderDropdownRef}>
-                <ul className={styles.ProfiledropdownList}>
-                  <li
-                    onClick={() => {
-                      setIsRenderDropdownOpen(false);
-                      handleGoToRender();
-                    }}
-                  >
-                    View Render
-                  </li>
-                  <img
-                    src={assets.edit_delete_line || '/placeholder.svg'}
-                    alt="edit-delete-line"
-                    className={styles.edit_delete_line}
-                  />
-                  <li
-                    onClick={() => {
-                      setIsRenderDropdownOpen(false);
-                      handleRender();
-                    }}
-                  >
-                    Generate New Render
-                  </li>
-                </ul>
-              </div>
-            )}
+          <div
+            className={`${styles.nestingbutton} ${styles.renderButton}`}
+            onClick={() => design3D && setIsRenderViewOpen(true)}
+            title="See the design with real light and shadows"
+          >
+            <LuBox aria-hidden="true" />
+            <p>Render View</p>
           </div>
+          {isRenderViewOpen && design3D && (
+            <RenderView
+              scene={design3D.scene}
+              camera={design3D.camera}
+              target={design3D.controls.target}
+              onClose={closeRenderView}
+            />
+          )}
 
           {isLoading && <PhinxLoader overlay label="Crafting your space…" />}
         </div>
