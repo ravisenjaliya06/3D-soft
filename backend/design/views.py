@@ -1,14 +1,19 @@
 # Python imports
+import hashlib
 import json
 import logging
 import os
 import re
 import shutil
+import time
 import traceback
-from typing import Any, Dict, Optional
+from contextlib import contextmanager
+from typing import Any, Dict, Iterator, Optional
 
 # Django imports
+from django.core.cache import cache
 from django.db.models import Q, QuerySet
+from django.forms.models import model_to_dict
 
 # External imports
 import pandas as pd
@@ -78,7 +83,7 @@ class DesignViewset(ModelViewSet):
     def get_object(self: "DesignViewset") -> Design:
         obj = self.get_queryset().filter(id=self.kwargs[self.lookup_field]).first()
         if not obj:
-            return Response({"error": "Design not found"}, status=HTTP_404_NOT_FOUND)
+            raise NotFound({"error": "Design not found"})
         return obj
 
     def get_serializer_context(self: "DesignViewset") -> Dict[str, Any]:
@@ -237,13 +242,61 @@ def create_excel_for_nesting(nesting_data: dict, excel_file_path: str) -> str:
     return excel_file_path
 
 
+NESTING_FINGERPRINT_FILE = "nesting_input.sha256"
+
+
+def _nesting_fingerprint(*parts: Any) -> str:
+    """Hash of everything that goes into a nesting run (parts, sheet size, settings)."""
+    payload = json.dumps(parts, sort_keys=True, default=str)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _nesting_output_is_current(output_folder: str, fingerprint: str) -> bool:
+    """True when the saved nesting output was produced from exactly this input."""
+    fingerprint_file = os.path.join(output_folder, NESTING_FINGERPRINT_FILE)
+    if not os.path.exists(os.path.join(output_folder, "nesting_data.json")):
+        return False
+    try:
+        with open(fingerprint_file, "r", encoding="utf-8") as f:
+            return f.read().strip() == fingerprint
+    except OSError:
+        return False
+
+
+@contextmanager
+def _design_nesting_lock(design_id: str, wait_seconds: int = 180) -> Iterator[None]:
+    """
+    One nesting run per design at a time, so two people opening the cut list
+    don't delete and rewrite the same output folder simultaneously.
+    """
+    key = f"nesting-lock:{design_id}"
+    deadline = time.monotonic() + wait_seconds
+    acquired = cache.add(key, "1", timeout=600)
+    while not acquired and time.monotonic() < deadline:
+        time.sleep(0.5)
+        acquired = cache.add(key, "1", timeout=600)
+    try:
+        yield
+    finally:
+        if acquired:
+            cache.delete(key)
+
+
 class NestAPIViewset(ModelViewSet):
     permission_classes = [IsAuthenticated]
 
-    def nesting(self: "NestAPIViewset", request: Request, design_id: str) -> Response:
+    def nesting(
+        self: "NestAPIViewset",
+        request: Request,
+        design_id: str,
+        reuse_if_unchanged: bool = False,
+    ) -> Response:
         """
         Create nesting using DesignCatalog model.
         Filters planks from catalogs and extracts materials.
+
+        reuse_if_unchanged: skip the (slow) nesting run when the saved output was made
+        from exactly the same parts and settings — used when just viewing a cut list.
         """
         # Get design and validate
         design = Design.objects.filter(
@@ -347,38 +400,65 @@ class NestAPIViewset(ModelViewSet):
             }
 
         output_folder = os.path.join("umaboy", "media", "output", f"{design_id}")
-        if os.path.exists(output_folder):
-            shutil.rmtree(output_folder, ignore_errors=True)
-        os.makedirs(output_folder, exist_ok=True)
-        output_file = os.path.join(output_folder, "nesting.svg")
-
-        result = nest(
-            output_file,
+        fingerprint = _nesting_fingerprint(
             normalized,
             main_sheet_width,
             main_sheet_height,
-            enclosing_rectangle=True,
-            design_setting=design_setting,
-            design_name=design.design_name if design else "files",
-            order_number=design.order_number if design else "",
-            company_name=design.customer_company if design else "",
+            model_to_dict(design_setting) if design_setting else None,
+            design.design_name,
+            design.order_number,
+            design.customer_company,
         )
 
-        excel_file_path = os.path.join(output_folder, "nesting.xlsx")
-        create_excel_for_nesting(parsed_data, excel_file_path)
+        with _design_nesting_lock(design_id):
+            if reuse_if_unchanged and _nesting_output_is_current(
+                output_folder, fingerprint
+            ):
+                return Response(
+                    {"message": "Nesting is up to date", "reused": True},
+                    status=HTTP_200_OK,
+                )
 
-        # Save Excel file to database
-        if os.path.exists(excel_file_path):
-            NestingFile.objects.create(
-                design=design,
-                sheet=None,
-                file_type="xlsx",
-                file_path=excel_file_path,
-                file_name=os.path.basename(excel_file_path),
-                is_sheet_specific=False,
+            if os.path.exists(output_folder):
+                shutil.rmtree(output_folder, ignore_errors=True)
+            os.makedirs(output_folder, exist_ok=True)
+            output_file = os.path.join(output_folder, "nesting.svg")
+
+            result = nest(
+                output_file,
+                normalized,
+                main_sheet_width,
+                main_sheet_height,
+                enclosing_rectangle=True,
+                design_setting=design_setting,
+                design_name=design.design_name if design else "files",
+                order_number=design.order_number if design else "",
+                company_name=design.customer_company if design else "",
             )
 
-        return result
+            excel_file_path = os.path.join(output_folder, "nesting.xlsx")
+            create_excel_for_nesting(parsed_data, excel_file_path)
+
+            # Save Excel file to database
+            if os.path.exists(excel_file_path):
+                NestingFile.objects.create(
+                    design=design,
+                    sheet=None,
+                    file_type="xlsx",
+                    file_path=excel_file_path,
+                    file_name=os.path.basename(excel_file_path),
+                    is_sheet_specific=False,
+                )
+
+            if getattr(result, "status_code", None) in (HTTP_200_OK, HTTP_201_CREATED):
+                with open(
+                    os.path.join(output_folder, NESTING_FINGERPRINT_FILE),
+                    "w",
+                    encoding="utf-8",
+                ) as f:
+                    f.write(fingerprint)
+
+            return result
 
     def download_nesting_file(
         self: "NestAPIViewset", request: Request, design_id: str
@@ -416,7 +496,9 @@ class NestAPIViewset(ModelViewSet):
                 file_path = f"{base_path}/xml_files.zip"
         elif format_type == "json":
             # Auto-trigger nesting to generate the latest layout data
-            nesting_response = self.nesting(request, design_id)
+            nesting_response = self.nesting(
+                request, design_id, reuse_if_unchanged=True
+            )
             if hasattr(
                 nesting_response, "status_code"
             ) and nesting_response.status_code not in (200, 201):
@@ -530,7 +612,7 @@ class DesignCatalogViewSet(ModelViewSet):
         if not version:
             return Response(
                 {"detail": "Design not found"},
-                status=200,
+                status=HTTP_404_NOT_FOUND,
             )
 
         catalogs = (

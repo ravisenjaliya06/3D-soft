@@ -27,7 +27,8 @@ from jwt import decode as jwt_decode
 from rest_framework import viewsets
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import action
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.renderers import TemplateHTMLRenderer
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -101,6 +102,30 @@ class UserAuthViewset(ModelViewSet):
     permission_classes = [AllowAny]
     http_method_names = [POST, GET, PUT]
     serializer_class = SignupSerializer
+
+    # Actions that need a logged-in user (the rest are public auth endpoints).
+    AUTHENTICATED_ACTIONS = {"profile", "edit_profile", "edit_ghost_permission"}
+    # Rate-limit scopes for the public auth endpoints (rates in REST_FRAMEWORK settings).
+    THROTTLE_SCOPES = {
+        "login": "auth_login",
+        "register": "auth_register",
+        "send_otp": "auth_otp",
+        "verify_user": "auth_otp",
+        "send_forgot_password_mail": "auth_otp",
+        "set_password": "auth_otp",
+    }
+
+    def get_permissions(self: "UserAuthViewset") -> list:
+        if self.action in self.AUTHENTICATED_ACTIONS:
+            return [IsAuthenticated()]
+        return super().get_permissions()
+
+    def get_throttles(self: "UserAuthViewset") -> list:
+        scope = self.THROTTLE_SCOPES.get(self.action)
+        if not scope:
+            return super().get_throttles()
+        self.throttle_scope = scope
+        return [ScopedRateThrottle()]
 
     def register(self: "UserAuthViewset", request: Request) -> Response:
         """
@@ -858,7 +883,8 @@ class AdminView(viewsets.ViewSet):
             key=settings.ADMIN_JWT_COOKIE_NAME,
             value=str(access_token),
             httponly=True,
-            secure=not settings.DEBUG,
+            # Secure only over HTTPS, so the admin login keeps working on plain-HTTP servers.
+            secure=request.is_secure(),
             samesite="Lax",
             max_age=settings.ADMIN_SESSION_TIMEOUT_MINUTES * 60,
         )

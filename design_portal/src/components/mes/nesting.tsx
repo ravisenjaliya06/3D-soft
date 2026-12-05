@@ -1,3 +1,4 @@
+import { notify } from '@/components/common/notify';
 import { useMinimumVisible } from '@/components/common/useMinimumVisible';
 import PhinxLoader from '@/components/common/PhinxLoader';
 import { hideFullScreenLoader, showFullScreenLoader } from '@/components/3dmodel/handler/items';
@@ -912,7 +913,7 @@ const Nesting = () => {
       }
     } catch (err) {
       console.error(err);
-      alert('Failed to generate BOM Data.');
+      notify('Failed to generate BOM Data.');
     } finally {
       hideFullScreenLoader();
       setIsGeneratingBOM(false);
@@ -1914,7 +1915,7 @@ const Nesting = () => {
       }
     } catch (err) {
       console.error(err);
-      alert('Failed to generate Quotation Data.');
+      notify('Failed to generate Quotation Data.');
     } finally {
       hideFullScreenLoader();
       setIsGeneratingQuote(false);
@@ -2071,7 +2072,7 @@ const Nesting = () => {
                         }
                       } catch (e) {
                         console.error(e);
-                        alert('Failed to download XMLs');
+                        notify('Failed to download XMLs');
                       } finally {
                         xmlDownloadInFlightRef.current = false;
                         hideFullScreenLoader();

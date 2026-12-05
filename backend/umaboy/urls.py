@@ -17,7 +17,8 @@ Including another URLconf
 
 # Django imports
 from django.conf import settings
-from django.conf.urls.static import static
+from django.urls import re_path
+from django.views.static import serve
 from django.contrib import admin
 from django.urls import include, path
 
@@ -30,6 +31,18 @@ urlpatterns = (
         path("v1/mes_portal/", include("mes_portal.urls")),
         path("v1/material/", include("material.urls")),
     ]
-    + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
-    + static(settings.NESTING_MEDIA_URL, document_root=settings.NESTING_MEDIA_ROOT)
+    + [
+        # Served by Django whatever DEBUG is (static() would silently stop when DEBUG=False,
+        # and the app has always relied on these URLs).
+        re_path(
+            rf"^{settings.MEDIA_URL.lstrip('/')}(?P<path>.*)$",
+            serve,
+            {"document_root": settings.MEDIA_ROOT},
+        ),
+        re_path(
+            rf"^{settings.NESTING_MEDIA_URL.lstrip('/')}(?P<path>.*)$",
+            serve,
+            {"document_root": settings.NESTING_MEDIA_ROOT},
+        ),
+    ]
 )

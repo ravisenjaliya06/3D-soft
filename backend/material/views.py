@@ -6,7 +6,6 @@ from django.db.models.query import QuerySet
 
 # External imports
 from rest_framework import viewsets
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.status import HTTP_200_OK, HTTP_400_BAD_REQUEST, HTTP_404_NOT_FOUND
@@ -14,6 +13,7 @@ from rest_framework.status import HTTP_200_OK, HTTP_400_BAD_REQUEST, HTTP_404_NO
 # App imports
 from design.models import DesignCatalog
 from umaboy.constant import DELETE, GET, POST, PUT
+from user.permissions import MaterialEditor
 
 # Local imports
 from .models import Company, FinishesLibrary, Material
@@ -26,7 +26,7 @@ from .serializers import (
 
 
 class CompanyViewSet(viewsets.ModelViewSet):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [MaterialEditor]
     serializer_class = CompanySerializer
     http_method_names = [GET, POST, PUT, DELETE]
     lookup_field = "id"
@@ -39,7 +39,7 @@ class CompanyViewSet(viewsets.ModelViewSet):
 
 
 class FinishesLibraryListAPIView(viewsets.ModelViewSet):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [MaterialEditor]
     serializer_class = FinishesLibrarySerializer
     pagination_class = StandardResultsSetPagination
     http_method_names = [GET, POST]
@@ -61,6 +61,7 @@ class FinishesLibraryListAPIView(viewsets.ModelViewSet):
 
 
 class MaterialViewSet(viewsets.ModelViewSet):
+    permission_classes = [MaterialEditor]
     serializer_class = MaterialSerializer
     lookup_field = "id"
 
@@ -91,7 +92,7 @@ class MaterialViewSet(viewsets.ModelViewSet):
 
 
 class CatalogPartMaterialViewSet(viewsets.ViewSet):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [MaterialEditor]
 
     def update(
         self: "CatalogPartMaterialViewSet",

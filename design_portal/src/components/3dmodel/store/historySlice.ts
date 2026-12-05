@@ -2,6 +2,7 @@ import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import * as THREE from 'three';
 import { generateCompartmentsFromMesh } from '../handler/items';
 import { FloorManager } from '../sceneCreator/floorManager';
+import { MeshObjectData } from '../sceneCreator/interface';
 import { SyncManager } from '../sceneCreator/syncState';
 import { AppThunk, RootState } from '../store';
 import { restoreActiveDesignState } from './activeDesignSlice';
@@ -9,7 +10,7 @@ import { restoreActiveItemState } from './activeItemSlice';
 import { restoreDataState } from './dataSlice';
 import { restoreDesignSettingsState } from './designSettingsSlice';
 
-const MAX_HISTORY_STEPS = 20;
+const MAX_HISTORY_STEPS = 60;
 
 export interface HistorySnapshot {
   data: ReturnType<typeof buildDataSnapshot>;
@@ -69,8 +70,10 @@ export function createHistorySnapshot(state: RootState): HistorySnapshot {
 function clearRuntimeSceneOnly(scene: THREE.Scene) {
   const disposableObjects: THREE.Object3D[] = [];
   scene.children.forEach((child) => {
-    const type = child.userData?.type;
-    if (type === 'ambient_light' || type === 'directional_light' || type === 'transform_controls') {
+    // Lights and editor helpers (plain Object3D, e.g. the move gizmo) are not part of
+    // the design; removing them left the room dark and handles invisible after undo.
+    const isLight = (child as THREE.Light).isLight === true;
+    if (isLight || child.type === 'Object3D' || child.userData?.type === 'transform_controls') {
       return;
     }
     disposableObjects.push(child);
@@ -184,8 +187,28 @@ const restoreSnapshot =
     dispatch(restoreDesignSettingsState(snapshot.designSettings));
 
     // Rebuild 3D scene from restored Redux object data to keep 2D/3D/Redux in sync.
-    const syncManager = new SyncManager(snapshot.data.objects, undefined, true);
-    await syncManager.syncData();
+    // Build the scene the same way as opening a design: each top item together with
+    // all of its parts as one group (one combined build only kept the first cabinet
+    // complete, and part-by-part builds lost doors and drawers).
+    const objects = snapshot.data.objects as MeshObjectData[];
+    const ids = new Set(objects.map((o) => o.id));
+    const childrenOf = new Map<string, MeshObjectData[]>();
+    objects.forEach((o) => {
+      if (o.parent && ids.has(o.parent)) {
+        const list = childrenOf.get(o.parent) || [];
+        list.push(o);
+        childrenOf.set(o.parent, list);
+      }
+    });
+    const groups: MeshObjectData[][] = objects
+      .filter((o) => !o.parent || !ids.has(o.parent))
+      .map((root) => {
+        const group: MeshObjectData[] = [root];
+        for (let i = 0; i < group.length; i++) group.push(...(childrenOf.get(group[i].id) || []));
+        return group; // always a list, like the API sends it
+      });
+    const syncManager = new SyncManager(objects, undefined, true);
+    await syncManager.syncGroupedBatch(groups as unknown as MeshObjectData[]);
 
     // Rebuild floors deterministically from restored floor objects.
     // This avoids cases where Redux restore recreated floor data but the floor

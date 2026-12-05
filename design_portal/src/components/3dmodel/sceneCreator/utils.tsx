@@ -14,6 +14,7 @@ import { CornerType, CurveControls, Hole, Point } from '../panelDesign/types';
 import { buildThreeShape, createHolePath } from '../panelDesign/utils/geometryUtils';
 import { store } from '../store';
 import { addPoint, setWalls } from '../store/dataSlice';
+import { beginSceneLoad, discardDraft, markSceneLoaded, readDraft } from '../utils/editorSession';
 import { gettingDesignID } from '../utils/routeIds';
 import { WALL_POINT_MATCH_TOLERANCE } from './constants';
 import { EDGES, FLOOR_PLAN_TYPES, MeshObjectData, OBJECT_TYPES, PART_TYPES } from './interface';
@@ -29,21 +30,44 @@ export const getDesignCatalogs = async (versionId?: string, threeDView?: ThreeDV
   }
   const designId = gettingDesignID();
   if (!designId) return;
+  beginSceneLoad();
 
-  const response: { status: number; data: { catalogs: MeshObjectData[] } } =
-    await commonService.get(API_ENDPOINT.GET_DESIGN_CATALOG_ITEMS(designId, versionId));
+  let response: { status: number; data: { catalogs: MeshObjectData[] } };
+  try {
+    response = await commonService.get(API_ENDPOINT.GET_DESIGN_CATALOG_ITEMS(designId, versionId));
+  } catch {
+    // No saved version yet (API answers 404): open the design as an empty scene, as before.
+    response = { status: 200, data: { catalogs: [] } };
+  }
 
   if (response.status !== 200) {
     console.error('Error fetching catalogs');
     console.timeEnd('Total_Catalog_Loading_Time');
+    markSceneLoaded();
     return;
   }
 
-  const catalogs = response.data.catalogs;
+  let catalogs = response.data.catalogs;
+
+  // Unsaved work from an earlier visit (tab closed, connection lost): offer to bring it back.
+  let restoredDraft = false;
+  const draft = readDraft(designId, versionId);
+  if (draft) {
+    const when = new Date(draft.savedAt).toLocaleString();
+    if (window.confirm(`You have unsaved changes from ${when}.
+
+Restore them? (Cancel keeps the last saved version.)`)) {
+      catalogs = draft.objects;
+      restoredDraft = true;
+    } else {
+      discardDraft(designId, versionId);
+    }
+  }
+  const finishLoad = () => markSceneLoaded({ restoredDraft });
 
   if (!catalogs || catalogs.length === 0) {
     console.timeEnd('Total_Catalog_Loading_Time');
-
+    finishLoad();
     return;
   }
 
@@ -82,14 +106,21 @@ export const getDesignCatalogs = async (versionId?: string, threeDView?: ThreeDV
     if (currentIndex < catalogs.length) {
       // Schedule next batch
       requestAnimationFrame(() => {
-        processBatch().catch((err) => console.error(err));
+        processBatch().catch((err) => {
+          console.error(err);
+          finishLoad();
+        });
       });
     } else {
       console.timeEnd('Total_Catalog_Loading_Time');
+      finishLoad();
     }
   };
 
-  processBatch().catch((err) => console.error(err));
+  processBatch().catch((err) => {
+    console.error(err);
+    finishLoad();
+  });
 };
 /**
  * Get the X and Y positions whenever a mouse event is called.

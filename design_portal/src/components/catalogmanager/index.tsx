@@ -1,3 +1,4 @@
+import { notify } from '@/components/common/notify';
 import { MATERIAL_TYPE_ICONS } from '@/components/common/materialTypeIcons';
 import { API_ENDPOINT } from '@/services/ApiEndPoints';
 import commonService from '@/services/CommonService';
@@ -245,7 +246,7 @@ const CatalogManager = () => {
   /** Confirm and assign the chosen material to the chosen part */
   const handleAssignMaterialButton = () => {
     if (!selectedPartId || !selectedMaterialId) {
-      alert('Please select a part and material');
+      notify('Please select a part and material');
       setSelectedPartId('');
       setSelectedMaterialId('');
       return;
@@ -258,7 +259,7 @@ const CatalogManager = () => {
   /** Confirm and delete material assignment from the selected part */
   const handleDeleteAssignMaterial = () => {
     if (!selectedPartId) {
-      alert('Please select a part');
+      notify('Please select a part');
       setSelectedPartId('');
       return;
     }
@@ -269,7 +270,7 @@ const CatalogManager = () => {
 
   const handleShowDeletePopup = () => {
     if (!selectedPartId) {
-      alert('Please select a part');
+      notify('Please select a part');
       setSelectedPartId('');
       return;
     }

@@ -1,3 +1,4 @@
+import { notify } from '@/components/common/notify';
 import { RootState } from '@/components/3dmodel/store';
 import { updateDesignSettings } from '@/components/3dmodel/store/designSettingsSlice';
 import Header from '@/components/header/header';
@@ -275,7 +276,7 @@ const Settings = () => {
       })
       .catch((error) => {
         console.error('API Error:', error);
-        alert('Failed to update roles. Check the console for details.');
+        notify('Failed to update roles. Check the console for details.');
       });
 
     setOpenDropdown(false);
@@ -883,7 +884,7 @@ const Settings = () => {
   const handleDeleteMember = (memberId: string) => {
     const currentUserEmailId = getCurrentUserEmailId();
     if (members.find((member) => member.id === memberId)?.email === currentUserEmailId) {
-      alert('You cannot remove yourself from the team.');
+      notify('You cannot remove yourself from the team.');
       return;
     }
 

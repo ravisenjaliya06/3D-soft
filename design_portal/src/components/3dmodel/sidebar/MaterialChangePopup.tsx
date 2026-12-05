@@ -1,3 +1,4 @@
+import { notify } from '@/components/common/notify';
 import { API_ENDPOINT } from '@/services/ApiEndPoints';
 import commonService from '@/services/CommonService';
 import { assets } from '@/svgPaths';
@@ -168,7 +169,7 @@ export const MaterialChangePopup: React.FC<
 
   const handleAssignMaterial = (targetPartId: string, assignedMaterialId: string) => {
     if (!targetPartId || !assignedMaterialId) {
-      alert('Please select a part and a material');
+      notify('Please select a part and a material');
       return;
     }
 
@@ -448,7 +449,7 @@ export const MaterialChangePopup: React.FC<
                   if (selectedPartId && selectedMaterialId) {
                     handleAssignMaterial(selectedPartId, selectedMaterialId);
                   } else {
-                    alert('Please select a part from the left and a material from the right.');
+                    notify('Please select a part from the left and a material from the right.');
                   }
                 }}
                 className={styles.saveButton}

@@ -537,6 +537,133 @@ button {
   accent-color: var(--bv-accent);
 }
 
+/* Plank / platform size rows: label | grow-side switch | value — same grid on every row */
+.bv-dim-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.bv-dim-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 2.9rem 4.9rem;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 1.85rem;
+  padding: 0.15rem 0.2rem 0.15rem 0.5rem;
+  box-sizing: border-box;
+  background: var(--bv-surface-2);
+  border: 1px solid var(--bv-border);
+  border-radius: 0.6rem;
+  transition: border-color var(--bv-ease);
+}
+
+.bv-dim-row:focus-within {
+  border-color: var(--bv-accent);
+}
+
+.bv-dim-label {
+  overflow: hidden;
+  font-size: 0.52rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--bv-text-muted);
+}
+
+.bv-dim-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  height: 1.35rem;
+  padding: 2px;
+  box-sizing: border-box;
+  background: var(--bv-surface);
+  border: 1px solid var(--bv-border);
+  border-radius: 0.45rem;
+}
+
+/* Rows without a side switch keep the column, so values stay lined up */
+.bv-dim-seg[aria-hidden='true'] {
+  visibility: hidden;
+}
+
+.bv-dim-seg-btn {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0.3rem;
+  cursor: pointer;
+  transition: background-color var(--bv-ease);
+}
+
+.bv-dim-seg-btn img {
+  width: 0.55rem;
+  height: 0.55rem;
+  object-fit: contain;
+  opacity: 0.55;
+}
+
+.bv-dim-seg-btn:hover {
+  background: var(--bv-primary-soft);
+}
+
+.bv-dim-seg-btn.bv-dim-seg-active {
+  background: var(--bv-primary);
+}
+
+.bv-dim-seg-btn.bv-dim-seg-active img {
+  opacity: 1;
+  filter: brightness(0) invert(1);
+}
+
+.bv-dim-input {
+  position: relative;
+  width: 100%;
+}
+
+.bv-editor .bv-inspector-open .bv-dim-field {
+  width: 100%;
+  height: 1.35rem;
+  margin: 0;
+  padding: 0 1.45rem 0 0.45rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  background-color: var(--bv-surface);
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.bv-dim-field::-webkit-inner-spin-button,
+.bv-dim-field::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.bv-editor .bv-inspector-open .bv-dim-suffix {
+  position: absolute;
+  top: 50%;
+  right: 0.45rem;
+  font-size: 0.46rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--bv-text-subtle);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+/* Locked size (plank thickness): readable, clearly not editable */
+.bv-editor .bv-inspector-open .bv-dim-locked .bv-dim-field:disabled {
+  opacity: 1;
+  color: var(--bv-text-muted);
+  background-color: transparent;
+  border-style: dashed;
+}
+
 /* Texture picker beside the floating inspector */
 .bv-editor .bv-texture-panel {
   top: calc(var(--banner-offset, 0px) + var(--bv-frame-h) + 0.8rem);

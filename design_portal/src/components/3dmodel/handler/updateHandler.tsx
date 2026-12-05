@@ -1,3 +1,4 @@
+import { notify } from '@/components/common/notify';
 import { Dispatch } from '@reduxjs/toolkit';
 import * as THREE from 'three';
 import { Dimensions } from '../interface';
@@ -155,7 +156,7 @@ export class UpdateObjectInScene {
     if (!(mesh.geometry instanceof THREE.BoxGeometry)) return;
 
     if (mesh.userData.isMain && mesh.children.length > 8) {
-      alert(
+      notify(
         'Cannot update dimensions of a modified cupboard. if once you add plank then it cannot be updated.'
       );
       return;

@@ -1,6 +1,10 @@
 # Django imports
 from django.http import HttpRequest, HttpResponse, JsonResponse
 
+# External imports
+from rest_framework.exceptions import AuthenticationFailed
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
+
 # App imports
 from umaboy.authentication import OrganizationAwareJWTAuthentication
 from umaboy.models import Organization
@@ -18,7 +22,11 @@ class GhostUserMiddleware:
 
         # Try JWT authentication if not authenticated
         if not user or not user.is_authenticated:
-            auth_res = self.auth.authenticate(request)
+            try:
+                auth_res = self.auth.authenticate(request)
+            except (InvalidToken, TokenError, AuthenticationFailed):
+                # Expired/invalid token: let the view's own authentication answer 401.
+                auth_res = None
             if auth_res:
                 request.user = user = auth_res[0]
 

@@ -229,3 +229,38 @@ class MesEditor(BasePermission):
             return permissions.filter(codename__in=allow_permission).exists()
 
         return False
+
+
+class MaterialEditor(BasePermission):
+    """
+    Materials, companies and finishes: anyone in the organization may read them;
+    creating, editing or deleting needs the Catalog Manager or Designer manage permission.
+    """
+
+    def has_permission(
+        self: "MaterialEditor", request: Request, view: ModelViewSet
+    ) -> bool:
+        if not request.user or not request.user.is_authenticated:
+            return False
+
+        ghost_auth = is_ghost_authorized(request)
+        if ghost_auth is not None:
+            return ghost_auth
+
+        user = cast(User, request.user)
+        if not user.selected_organization:
+            return False
+
+        if request.method in [GET, "HEAD", "OPTIONS"]:
+            return True
+
+        user_permission = UserOrganizationPermission.objects.filter(
+            user=user, organization__id=user.selected_organization.id
+        ).first()
+        if not user_permission:
+            return False
+
+        return user_permission.groups.filter(
+            name__in=[CATALOG_MANAGER, DESIGNER],
+            permissions__codename__in=[CAN_MANAGE_CATALOG, CAN_MANAGE_DESIGN],
+        ).exists()

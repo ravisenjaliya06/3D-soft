@@ -253,7 +253,7 @@ export class ObjectsSaver {
       payload
     );
     if (response.status !== 201) {
-      this._showError(response.data.detail || 'Catalog creation failed');
+      this._showError(response.data?.detail || 'Could not save. Check your connection and try again.');
     } else {
       this._showSuccess('Catalogs created successfully');
       //create own event for fetch cabinet items from API and update setCabinetItems state on catalog update event
@@ -273,7 +273,7 @@ export class ObjectsSaver {
       payload
     );
     if (response.status !== 201) {
-      this._showError(response.data.detail || 'Catalog creation failed');
+      this._showError(response.data?.detail || 'Could not save. Check your connection and try again.');
       return null;
     } else {
       // Intentionally suppress success toast here for design save to avoid duplicates.
@@ -287,6 +287,10 @@ export class ObjectsSaver {
    */
   public async saveAllObjects() {
     this._clearPayloadData();
+    if (store.getState().data.objects.length === 0) {
+      this._showError('Add at least one item before saving the design.');
+      return null;
+    }
     if (this._getAllObjectsData()) {
       return await this._createAPICallForDesign();
     }

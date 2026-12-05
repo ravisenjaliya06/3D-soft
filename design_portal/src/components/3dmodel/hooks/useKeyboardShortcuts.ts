@@ -1,28 +1,32 @@
 import { useEffect } from 'react';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { UnknownAction } from 'redux';
 import { redoAction, undoAction } from '../store/historySlice';
+import { selectIsLatestVersion } from '../store/selectors';
+import { isTypingTarget } from '../utils/editorSession';
 
 export const useKeyboardShortcuts = () => {
-  /** Custom hook that enables Ctrl+Z (undo) and Ctrl+Y (redo) keyboard shortcuts for design history actions. */
+  /**
+   * Undo: Ctrl/⌘ + Z. Redo: Ctrl/⌘ + Y or Ctrl/⌘ + Shift + Z.
+   * Skipped while typing in a field (the field keeps its own undo)
+   * and on older versions, where the Undo/Redo buttons are off too.
+   */
 
   const dispatch = useDispatch();
+  const isLatestVersion = useSelector(selectIsLatestVersion);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey) {
-        switch (event.key.toLowerCase()) {
-          case 'z':
-            event.preventDefault();
-            dispatch(undoAction() as unknown as UnknownAction);
-            break;
-          case 'y':
-            event.preventDefault();
-            dispatch(redoAction() as unknown as UnknownAction);
-            break;
-          default:
-            break;
-        }
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      if (isTypingTarget(event.target) || !isLatestVersion) return;
+
+      const key = event.key.toLowerCase();
+      if (key === 'z' && !event.shiftKey) {
+        event.preventDefault();
+        dispatch(undoAction() as unknown as UnknownAction);
+      } else if (key === 'y' || (key === 'z' && event.shiftKey)) {
+        event.preventDefault();
+        dispatch(redoAction() as unknown as UnknownAction);
       }
     };
 
@@ -30,5 +34,5 @@ export const useKeyboardShortcuts = () => {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [dispatch]);
+  }, [dispatch, isLatestVersion]);
 };

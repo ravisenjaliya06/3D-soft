@@ -1,3 +1,6 @@
+import { notify } from '@/components/common/notify';
+import ShortcutsHelp from '@/components/common/ShortcutsHelp';
+import EstimatePanel from '../estimate/EstimatePanel';
 import { useRouter } from 'next/router';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -15,6 +18,7 @@ import { setHoverdMesh, updateObject } from '../store/dataSlice';
 import { setScene } from '../store/sceneSlice';
 import { selectIsLatestVersion } from '../store/selectors';
 import { isPlankObjectFindByName } from '../utils/objectTypes';
+import { hasUnsavedChanges, isTypingTarget, requestCopySelected } from '../utils/editorSession';
 import { gettingDesignID, gettingVersionID } from '../utils/routeIds';
 import { DistanceTool } from './distance/distance';
 import { DesignProps, ThreeDView } from './interface';
@@ -332,18 +336,39 @@ const Design: React.FC<DesignProps> = ({ setDesign3D }) => {
   }, [design3D, selectedObject, dispatch]);
 
   const handleKeyboardEvents = (event: KeyboardEvent) => {
-    if (event.key === 'Delete') {
-      deleteObject();
+    // Keys typed into a text field belong to that field, not to the 3D scene.
+    if (isTypingTarget(event.target)) return;
+    const mod = event.ctrlKey || event.metaKey;
+
+    if ((event.key === 'Delete' || event.key === 'Backspace') && !mod) {
+      if (!isLatestVersion) return;
+      event.preventDefault();
+      if (store.getState().data.selectedObject) {
+        deleteObject();
+        notify('Item deleted. Press Ctrl+Z to undo.', 'success');
+      }
+      return;
     }
 
-    if (design3D && design3D.transformControls && event.ctrlKey) {
-      if (event.key.toLowerCase() === 'g') {
+    // Ctrl+D: copy the selected item (Ctrl+Shift+D is the screenshot, in the header).
+    if (mod && !event.shiftKey && event.key.toLowerCase() === 'd') {
+      event.preventDefault();
+      if (isLatestVersion && !requestCopySelected()) {
+        notify('Select a cabinet first, then press Ctrl+D to copy it.');
+      }
+      return;
+    }
+
+    if (design3D && design3D.transformControls && mod) {
+      const key = event.key.toLowerCase();
+      if (key === 'g') {
         event.preventDefault();
         design3D.transformControls.setMode('translate');
-      } else if (event.key.toLowerCase() === 's') {
+      } else if (key === 's' && event.shiftKey) {
+        // Plain Ctrl+S saves the design (handled in the header).
         event.preventDefault();
         design3D.transformControls.setMode('scale');
-      } else if (event.key.toLowerCase() === 'e') {
+      } else if (key === 'e') {
         event.preventDefault();
         design3D.transformControls.setMode('rotate');
       }
@@ -362,7 +387,32 @@ const Design: React.FC<DesignProps> = ({ setDesign3D }) => {
     return () => {
       window.removeEventListener('keydown', handleKeyboardEvents);
     };
-  }, [selectedObject, design3D, moveHandler, isSelectableMesh]);
+  }, [selectedObject, design3D, moveHandler, isSelectableMesh, isLatestVersion]);
+
+  // Warn before leaving with changes that are not saved yet
+  // (closing the tab, reloading, or moving to another page in the app).
+  useEffect(() => {
+    const UNSAVED_MESSAGE = 'You have unsaved changes. Leave without saving?';
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!hasUnsavedChanges()) return;
+      event.preventDefault();
+      event.returnValue = UNSAVED_MESSAGE;
+    };
+    const onRouteChangeStart = (url: string) => {
+      if (!hasUnsavedChanges() || url === router.asPath) return;
+      if (window.confirm(UNSAVED_MESSAGE)) return;
+      router.events.emit('routeChangeError');
+      throw Object.assign(new Error('Route change cancelled: unsaved changes'), {
+        cancelled: true,
+      });
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    router.events.on('routeChangeStart', onRouteChangeStart);
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      router.events.off('routeChangeStart', onRouteChangeStart);
+    };
+  }, [router]);
 
   // Sync floor from Redux data.objects to 3D scene
   // FloorManager creates the initial floor geometry
@@ -453,6 +503,8 @@ const Design: React.FC<DesignProps> = ({ setDesign3D }) => {
           )}
         </>
       )}
+      <ShortcutsHelp />
+      <EstimatePanel />
       {showSavePopup && (
         <SaveToLibraryPopup
           catalogName={catalogName}

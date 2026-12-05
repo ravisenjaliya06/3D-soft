@@ -16,7 +16,7 @@ import { assets } from '@/svgPaths';
 import { OrbitControls, Stage, useGLTF } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
 import React, { Suspense, useEffect, useRef, useState } from 'react';
-import { LuPackagePlus } from 'react-icons/lu';
+import { LuMinus, LuPackagePlus, LuPlus } from 'react-icons/lu';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import * as THREE from 'three';
@@ -1472,33 +1472,56 @@ const Toolbar: React.FC<ToolbarProps> = ({ threeDView, onViewModeChange, viewMod
             ) : (
               <>
                 <div className={styles.create_right_side}>
-                  <p>Enter the number of {formatEnumLabel(selectedCabinetItem.name)} to add.</p>
                   <form
-                    className={styles.form}
+                    className={styles.qtyForm}
                     onSubmit={(e) => {
                       e.preventDefault();
-                      onAddItems();
+                      if (quantityValue >= 1) onAddItems();
                     }}
                   >
-                    <div className={styles.createinputGroup}>
-                      <InputField
-                        smallField={true}
-                        className={styles.inputField}
-                        borderColor="var(--primary-color-grey-2)"
-                        value={quantityValue}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                          setQuantityValue(Number(e.target.value))
+                    <label className={styles.qtyLabel} htmlFor="add-to-room-qty">
+                      Quantity
+                    </label>
+                    <div className={styles.qtyStepper}>
+                      <button
+                        type="button"
+                        className={styles.qtyBtn}
+                        onClick={() => setQuantityValue((q) => Math.max(1, (q || 0) - 1))}
+                        disabled={quantityValue <= 1}
+                        aria-label="Decrease quantity"
+                      >
+                        <LuMinus aria-hidden="true" />
+                      </button>
+                      <input
+                        id="add-to-room-qty"
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        className={styles.qtyInput}
+                        value={quantityValue || ''}
+                        onChange={(e) =>
+                          setQuantityValue(Math.max(0, Math.floor(Number(e.target.value) || 0)))
                         }
-                        placeholder="Enter quantity"
-                        label={`Quantity for ${formatEnumLabel(selectedCabinetItem.name)}`}
-                        error={undefined}
                       />
+                      <button
+                        type="button"
+                        className={styles.qtyBtn}
+                        onClick={() => setQuantityValue((q) => (q || 0) + 1)}
+                        aria-label="Increase quantity"
+                      >
+                        <LuPlus aria-hidden="true" />
+                      </button>
                     </div>
                   </form>
                 </div>
                 <div className={styles.createButtonGrop}>
-                  <button className={styles.createcontinueButton} onClick={() => onAddItems()}>
-                    Add
+                  <button
+                    className={styles.createcontinueButton}
+                    onClick={() => onAddItems()}
+                    disabled={quantityValue < 1}
+                  >
+                    <LuPlus aria-hidden="true" />
+                    {quantityValue > 1 ? `Add ${quantityValue} to room` : 'Add to room'}
                   </button>
                 </div>
               </>

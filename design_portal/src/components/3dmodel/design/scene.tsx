@@ -2735,7 +2735,6 @@ export const addNailers = async (
     });
 
     if (lowestVpMinY === null) {
-      console.log('[Scene] lowestVpMinY', lowestVpMinY);
       const amountToShift = physicalHeight;
 
       const localShift = new THREE.Vector3(0, amountToShift, 0);

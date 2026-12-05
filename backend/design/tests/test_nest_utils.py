@@ -1,6 +1,7 @@
 # Python imports
 import json
 import os
+import tempfile
 from unittest.mock import MagicMock, patch
 
 # External imports
@@ -183,7 +184,9 @@ class NestUtilsTestCase(APIBaseTestCase):
         with patch(
             "design.nest.NestingService.optimize", side_effect=Exception("Nest error")
         ):
-            response = nest("out", {}, 1000, 1000)
+            # Write into a temp folder, not the backend folder (it used to leave out.xlsx behind).
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                response = nest(os.path.join(tmp_dir, "out"), {}, 1000, 1000)
             self.assertEqual(response.status_code, 500)
             data = json.loads(response.content)
             self.assertEqual(data["error"], "Nest error")

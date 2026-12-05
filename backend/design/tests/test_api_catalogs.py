@@ -65,7 +65,7 @@ class DesignCatalogsAPITestCase(APIBaseTestCase):
             format="json",
             headers=self.get_headers,
         )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertIn("detail", response.data)
         self.assertEqual(response.data["detail"], "Design not found")
 
@@ -78,7 +78,7 @@ class DesignCatalogsAPITestCase(APIBaseTestCase):
             format="json",
             headers=self.get_headers,
         )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertIn("detail", response.data)
 
     def test_get_design_catalogs_design_with_no_versions(
@@ -359,7 +359,7 @@ class DesignCatalogsAPITestCase(APIBaseTestCase):
             format="json",
             headers=self.get_headers,
         )
-        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp.status_code, status.HTTP_404_NOT_FOUND)
         self.assertIn("detail", resp.data)
 
     def test_create_design_catalog_with_is_library_true_and_base64_image(

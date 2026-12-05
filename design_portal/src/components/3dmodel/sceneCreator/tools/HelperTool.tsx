@@ -7,6 +7,8 @@ import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRe
 import { generateCompartmentsFromMesh } from '../../handler/items';
 import { store } from '../../store';
 import { addObjects } from '../../store/dataSlice';
+import { beginHistoryTransaction, endHistoryTransaction } from '../../store/historySlice';
+import { COPY_SELECTED_EVENT } from '../../utils/editorSession';
 import { parseDesignIdsFromPathname } from '../../utils/routeIds';
 import { HelperToolProps, OBJECT_TYPES } from '../interface';
 import {
@@ -118,8 +120,14 @@ const HelperTool: React.FC<HelperToolProps> = ({
 
         const newObjects = createCopiedStoreObjects(objectsToCopy, rootId, idMap, finalPos);
 
-        store.dispatch(addObjects(newObjects));
-        generateCompartmentsFromMesh(clone);
+        // One undo step removes the whole copy.
+        store.dispatch(beginHistoryTransaction());
+        try {
+          store.dispatch(addObjects(newObjects));
+          generateCompartmentsFromMesh(clone);
+        } finally {
+          store.dispatch(endHistoryTransaction());
+        }
       } catch (e) {
         console.error('Copy operation failed:', e);
       } finally {
@@ -129,6 +137,17 @@ const HelperTool: React.FC<HelperToolProps> = ({
     },
     [moveHandler, design3D]
   );
+
+  // Ctrl+D (design editor) asks for the same copy as the "Copy" button.
+  useEffect(() => {
+    const onCopyRequest = (event: Event) => {
+      if (!selectedObject) return;
+      event.preventDefault(); // tells the sender the copy was started
+      handleCopy(selectedObject as THREE.Mesh);
+    };
+    window.addEventListener(COPY_SELECTED_EVENT, onCopyRequest);
+    return () => window.removeEventListener(COPY_SELECTED_EVENT, onCopyRequest);
+  }, [selectedObject, handleCopy]);
 
   const handleDelete = useCallback(() => {
     deleteObject();

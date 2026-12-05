@@ -1,3 +1,4 @@
+import { notify } from '@/components/common/notify';
 import * as THREE from 'three';
 import {
   generateCompartmentsFromMesh,
@@ -422,7 +423,6 @@ export class LShapeObjectManager {
     const material = this.getDefaultMaterial();
 
     const pairs = this.findVerticallyAttachedPairs(drawersAndDoors, cupboardMesh);
-    console.log('pairs', pairs);
     for (const [topObj, bottomObj] of pairs) {
       await this.addLShapeAtCenter(topObj, bottomObj, cupboardMesh, material);
     }
@@ -769,7 +769,7 @@ export class LShapeObjectManager {
     const pairs = this.findVerticalNeighborsForObject(selectedMesh, cupboardMesh);
 
     if (pairs.length === 0) {
-      console.log('[LShape] No adjacent vertical neighbor found for selected object.');
+      notify('No item is attached above or below the selected one.');
       hideFullScreenLoader();
       return;
     }
@@ -821,7 +821,7 @@ export class LShapeObjectManager {
     const allPairs = this.findVerticalNeighborsForObject(selectedMesh, cupboardMesh);
 
     if (allPairs.length === 0) {
-      console.log('[LShape] No adjacent vertical neighbor found for selected object.');
+      notify('No item is attached above or below the selected one.');
       hideFullScreenLoader();
       return;
     }
@@ -841,7 +841,7 @@ export class LShapeObjectManager {
     });
 
     if (filteredPairs.length === 0) {
-      console.log(`[LShape] No adjacent neighbor found in direction: ${direction}`);
+      notify(`No item is attached ${direction === 'up' ? 'above' : 'below'} the selected one.`);
       hideFullScreenLoader();
       return;
     }

@@ -62,7 +62,10 @@ const commitPendingSnapshot = (api: any) => {
     clearPendingTimer();
     return;
   }
-  api.dispatch(pushSnapshot(pendingSnapshot));
+  // Actions such as selecting an item start a snapshot without changing the design.
+  // Only real changes become an undo step (otherwise Ctrl+Z seems to do nothing).
+  const changed = isSignificantHistoryChange(pendingSnapshot, createHistorySnapshot(api.getState()));
+  if (changed) api.dispatch(pushSnapshot(pendingSnapshot));
   pendingSnapshot = null;
   clearPendingTimer();
 };
@@ -204,3 +207,4 @@ export const resetStoreForNewDesign = (): AppThunk => (dispatch) => {
   dispatch(clearActiveDesignOverrides());
   dispatch(clearActiveItemOverrides());
 };
+

@@ -36,6 +36,15 @@ export function releaseDesignScene(designId: string, versionId?: string): void {
   sceneCache.delete(cacheKey);
 }
 
+/** After a save makes a new version, keep using the same scene under the new version id. */
+export function rekeyDesignScene(designId: string, oldVersionId: string, newVersionId: string) {
+  const oldKey = oldVersionId ? `${designId}_${oldVersionId}` : designId;
+  const view = sceneCache.get(oldKey);
+  if (!view) return;
+  sceneCache.delete(oldKey);
+  sceneCache.set(`${designId}_${newVersionId}`, view);
+}
+
 /** Get cached design view without re-mounting or appending to DOM. */
 export function getThreeDViewOnly(designId: string, versionId?: string): ThreeDView | undefined {
   const cacheKey = versionId ? `${designId}_${versionId}` : designId;

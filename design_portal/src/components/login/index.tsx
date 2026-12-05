@@ -1,3 +1,4 @@
+import { REFRESH_TOKEN_KEY } from '@/services/http-common';
 import { useMinimumVisible } from '@/components/common/useMinimumVisible';
 import AuthShowcase from '@/components/auth/AuthShowcase';
 import styles from '@/components/auth/auth.module.css';
@@ -54,6 +55,9 @@ const Login = () => {
 
     if (response.status === 200) {
       localStorage.setItem('token', response.data.payload.access);
+      if (response.data.payload.refresh) {
+        localStorage.setItem(REFRESH_TOKEN_KEY, response.data.payload.refresh);
+      }
       Cookies.set('token', response.data.payload.access);
       router.push({ pathname: REDIRECT.PROJECTDASHBOARD });
       return;
@@ -64,6 +68,7 @@ const Login = () => {
       response.data?.non_field_errors?.[0] ||
       response.data?.message ||
       response.data?.error ||
+      response.data?.detail ||
       'Login failed. Please try again.';
 
     if (errorMessage === 'Account is not verified. Please verify account with the OTP.') {

@@ -2280,6 +2280,211 @@
 }
 
 /* ─────────────────────────────────────────────────────────────
+   Joined "studio sheet": when a catalogue is open, the tool
+   drawer and the catalogue become one panel with no gap. They
+   share one light header band and are split by a thin teal
+   seam. Catalogue cards have a larger picture and an
+   "Add to room" bar that slides up on hover.
+   ───────────────────────────────────────────────────────────── */
+
+.aside {
+  --bv-cat-w: 17.5rem;
+}
+
+.aside:has(.submenuPanel) .activegroup_tools_container {
+  height: var(--bv-float-h);
+  border-right: none;
+  border-radius: 1.1rem 0 0 1.1rem;
+  box-shadow: -0.4rem 0.8rem 2rem rgba(4, 30, 40, 0.12);
+}
+
+.submenuPanel {
+  left: calc(var(--bv-edge) + var(--bv-launch-w) + 0.55rem + var(--bv-drawer-w));
+  border-left: none;
+  border-radius: 0 1.1rem 1.1rem 0;
+  box-shadow: 0.6rem 0.8rem 2rem rgba(4, 30, 40, 0.14);
+  animation: bvSheetIn 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Teal seam between the two halves */
+.submenuPanel::before {
+  content: '';
+  position: absolute;
+  top: 0.9rem;
+  bottom: 0.9rem;
+  left: 0;
+  z-index: 2;
+  width: 2px;
+  background: linear-gradient(180deg, var(--bv-primary) 0%, var(--bv-accent) 100%);
+  border-radius: 2px;
+  opacity: 0.55;
+}
+
+@keyframes bvSheetIn {
+  from {
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* Light header that matches the drawer header */
+.submenuHeader {
+  padding: 0 0 0.8rem;
+  color: var(--bv-text);
+  background-color: var(--bv-surface);
+  background-image:
+    radial-gradient(circle at 100% 0%, var(--bv-accent-glow) 0%, transparent 60%),
+    linear-gradient(180deg, var(--bv-primary-soft) 0%, transparent 100%);
+  border-bottom: 1px dashed var(--bv-border);
+}
+
+.submenuHeaderTitle {
+  padding: 0.8rem 2.6rem 0.6rem 1rem;
+}
+
+.submenuHeader .drawerEyebrow {
+  color: var(--bv-accent);
+}
+
+.submenuHeader .headerTitle {
+  font-size: 0.95rem;
+  letter-spacing: -0.01em;
+  color: var(--bv-text);
+}
+
+.submenuCount {
+  color: var(--bv-on-primary);
+  background: var(--bv-primary);
+  border-color: var(--bv-primary);
+}
+
+.submenuHeader .closeIcon {
+  background: var(--bv-surface);
+  border: 1px solid var(--bv-border);
+  filter: none;
+  transition:
+    border-color var(--bv-ease),
+    transform var(--bv-ease);
+}
+
+.submenuHeader .closeIcon:hover {
+  background: var(--bv-surface);
+  border-color: var(--bv-accent);
+  transform: translateY(-50%) rotate(90deg);
+}
+
+.submenuHeader .searchWrapper {
+  margin: 0 0.85rem 0 1rem;
+}
+
+.submenuHeader .searchInput {
+  height: 2.1rem;
+  background: var(--bv-surface);
+  border: 1px solid var(--bv-border);
+  box-shadow: 0 0.2rem 0.6rem rgba(4, 30, 40, 0.05);
+}
+
+.submenuHeader .searchIcon {
+  opacity: 0.5;
+}
+
+/* Card grid */
+.submenuContent {
+  /* Rows take the card's full height; without this, overflow:hidden cards
+     get squeezed to fit the panel and the name is cut off. */
+  grid-auto-rows: max-content;
+  gap: 0.65rem;
+  padding: 0.85rem 0.85rem 1rem 1rem;
+  background: var(--bv-surface);
+}
+
+.submenuItem {
+  padding: 0 0 0.55rem !important;
+  background: var(--bv-surface);
+  border: 1px solid var(--bv-border);
+  border-radius: 0.9rem;
+  animation: bvCardIn 260ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.submenuItem:nth-child(2) { animation-delay: 30ms; }
+.submenuItem:nth-child(3) { animation-delay: 60ms; }
+.submenuItem:nth-child(4) { animation-delay: 90ms; }
+.submenuItem:nth-child(5) { animation-delay: 120ms; }
+.submenuItem:nth-child(6) { animation-delay: 150ms; }
+.submenuItem:nth-child(n + 7) { animation-delay: 180ms; }
+
+@keyframes bvCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.submenuItem:hover {
+  border-color: var(--bv-primary);
+  box-shadow:
+    0 0 0 3px var(--bv-accent-glow),
+    0 0.6rem 1.3rem rgba(4, 30, 40, 0.14);
+  transform: translateY(-2px);
+}
+
+.submenuItem img {
+  height: 5.6rem;
+  margin: 0 0 0.5rem;
+  padding: 0.7rem;
+  background: radial-gradient(
+    ellipse at 50% 92%,
+    var(--bv-primary-tint, #e9e8dc) 0%,
+    var(--bv-surface-2) 62%
+  );
+  transition: transform 260ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.submenuItem:hover img {
+  transform: scale(1.06);
+}
+
+.submenuItem > span:not(.submenuPlace) {
+  font-size: 0.6rem;
+}
+
+/* "+ Add" becomes a bar that slides up over the bottom of the picture */
+.submenuPlace {
+  top: calc(5.6rem - 1.75rem);
+  right: 0.45rem;
+  left: 0.45rem;
+  z-index: 1;
+  padding: 0.28rem 0;
+  font-size: 0.55rem;
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: var(--bv-on-primary);
+  background: var(--bv-primary);
+  border-radius: 0.55rem;
+  box-shadow: 0 0.3rem 0.8rem rgba(6, 93, 120, 0.3);
+  transform: translateY(6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .submenuPanel,
+  .submenuItem {
+    animation: none;
+  }
+
+  .submenuItem:hover img {
+    transform: none;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────
    Editor popups v3 (Phase 2)
    ───────────────────────────────────────────────────────────── */
 
@@ -2638,4 +2843,264 @@
   min-height: 36px;
   padding: 0;
   box-sizing: border-box;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Catalogue hover label + "Add to room" popup v4.
+   Light card that matches the catalogue, a white notch that
+   points at the picked card, and a − / + quantity stepper.
+   ───────────────────────────────────────────────────────────── */
+
+/* The older ".submenuItem span" rule painted this text teal on teal,
+   so the label showed as an empty bar. Higher specificity fixes it. */
+.submenuItem .submenuPlace {
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  top: calc(5.6rem - 1.9rem);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.25rem 0.6rem;
+  font-family: var(--bv-font);
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: var(--bv-primary);
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--bv-border);
+  border-radius: var(--bv-radius-pill);
+  box-shadow: 0 0.3rem 0.8rem rgba(4, 30, 40, 0.16);
+  backdrop-filter: blur(6px);
+  transform: translate(-50%, 4px);
+}
+
+.submenuItem:hover .submenuPlace {
+  transform: translate(-50%, 0);
+}
+
+/* Popup card */
+.createpopup,
+.createpopupLShape {
+  width: 14rem;
+  overflow: visible;
+  background: var(--bv-surface);
+  border: 1px solid var(--bv-border);
+  border-radius: 1rem;
+  box-shadow:
+    0 0 0 4px var(--bv-accent-glow),
+    0 1rem 2.4rem rgba(4, 30, 40, 0.2);
+  animation: bvPopIn 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes bvPopIn {
+  from {
+    opacity: 0;
+    margin-left: -6px;
+  }
+  to {
+    opacity: 1;
+    margin-left: 0;
+  }
+}
+
+/* Notch: a small white rotated square that shares the card border */
+.createpopup::before,
+.createpopupLShape::before {
+  left: -0.42rem;
+  width: 0.8rem;
+  height: 0.8rem;
+  background: var(--bv-surface);
+  border: 1px solid var(--bv-border);
+  border-top-color: transparent;
+  border-right-color: transparent;
+  border-radius: 0 0 0 0.2rem;
+  filter: none;
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.addHead {
+  position: relative;
+  gap: 0.6rem;
+  padding: 0.8rem 0.7rem 0.75rem 0.85rem;
+  color: var(--bv-text);
+  background-color: var(--bv-surface);
+  background-image:
+    radial-gradient(circle at 100% 0%, var(--bv-accent-glow) 0%, transparent 60%),
+    linear-gradient(180deg, var(--bv-primary-soft) 0%, transparent 100%);
+  border-bottom: 1px dashed var(--bv-border);
+}
+
+.createicon {
+  width: 2rem;
+  height: 2rem;
+  background: var(--bv-primary);
+  border-radius: 0.6rem;
+  box-shadow: 0 0.3rem 0.7rem rgba(6, 93, 120, 0.28);
+}
+
+.createicon svg {
+  color: var(--bv-on-primary);
+}
+
+.addEyebrow {
+  color: var(--bv-accent);
+}
+
+.createpopup h2,
+.createpopupLShape h2 {
+  font-size: 0.8rem;
+  letter-spacing: -0.01em;
+  color: var(--bv-text);
+}
+
+.createclose {
+  background: var(--bv-surface);
+  border: 1px solid var(--bv-border);
+  transition:
+    border-color var(--bv-ease),
+    transform var(--bv-ease);
+}
+
+.createclose:hover {
+  background: var(--bv-surface);
+  border-color: var(--bv-accent);
+  transform: rotate(90deg);
+}
+
+.createclose img {
+  filter: none;
+}
+
+/* Quantity stepper */
+.create_right_side {
+  padding: 0.85rem 0.85rem 0;
+}
+
+.qtyForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.qtyLabel {
+  font-family: var(--bv-font);
+  font-size: 0.52rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bv-text-muted);
+}
+
+.qtyStepper {
+  display: grid;
+  grid-template-columns: 2.1rem 1fr 2.1rem;
+  align-items: center;
+  height: 2.3rem;
+  padding: 0.15rem;
+  background: var(--bv-surface-2);
+  border: 1px solid var(--bv-border);
+  border-radius: 0.75rem;
+  transition:
+    border-color var(--bv-ease),
+    box-shadow var(--bv-ease);
+}
+
+.qtyStepper:focus-within {
+  border-color: var(--bv-accent);
+  box-shadow: 0 0 0 3px var(--bv-accent-glow);
+}
+
+.qtyBtn {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 100%;
+  padding: 0;
+  font-size: 0.85rem;
+  color: var(--bv-primary);
+  background: var(--bv-surface);
+  border: 1px solid var(--bv-border);
+  border-radius: 0.6rem;
+  cursor: pointer;
+  transition:
+    background-color var(--bv-ease),
+    color var(--bv-ease),
+    border-color var(--bv-ease);
+}
+
+.qtyBtn:hover:not(:disabled) {
+  color: var(--bv-on-primary);
+  background: var(--bv-primary);
+  border-color: var(--bv-primary);
+}
+
+.qtyBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.qtyInput {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  font-family: var(--bv-font);
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--bv-text);
+  background: transparent;
+  border: none;
+  outline: none;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.qtyInput::-webkit-outer-spin-button,
+.qtyInput::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.createButtonGrop {
+  padding: 0.75rem 0.85rem 0.85rem;
+}
+
+.createcontinueButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  height: 2.2rem;
+  border: none;
+  cursor: pointer;
+  transition:
+    background-color var(--bv-ease),
+    box-shadow var(--bv-ease),
+    transform var(--bv-ease);
+}
+
+.createcontinueButton:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.createcontinueButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.createcontinueButton svg {
+  font-size: 0.85rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .createpopup,
+  .createpopupLShape {
+    animation: none;
+  }
 }

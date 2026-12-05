@@ -1106,7 +1106,8 @@ const Sidebar: React.FC = () => {
           options: isVerticalPlank ? [8, 10, 12, 18] : undefined,
           min: 1,
           value: dimensionsUI.width,
-          disabled: true,
+          // Plank thickness stays locked; normal width is editable.
+          disabled: isVerticalPlank || isHorizontalPlank || isDisabled,
           onValueChange: (value: number) => handleDimensionChange('width', value),
           controls: isVerticalPlank ? null : ['Left', 'Right'],
         },
@@ -1117,7 +1118,8 @@ const Sidebar: React.FC = () => {
           options: isHorizontalPlank ? [8, 10, 12, 18] : undefined,
           min: 1,
           value: dimensionsUI.height,
-          disabled: true,
+          // Plank thickness stays locked; normal height is editable.
+          disabled: isHorizontalPlank || isVerticalPlank || isDisabled || isPlatformSelected,
           onValueChange: (value: number) => handleDimensionChange('height', value),
           controls: isHorizontalPlank ? null : ['Top', 'Bottom'],
         },
@@ -1170,18 +1172,19 @@ const Sidebar: React.FC = () => {
     },
   ];
 
-  //TODO :- SMIT / HARSH :- Temporary create this for design parpose
+  // Whole items (cabinet, platform, sink, 3D model) are never a door or drawer,
+  // even when their name contains that word (e.g. "Door Unit").
+  const isWholeItem = Object.values(OBJECT_TYPES).includes(selectedObject?.type || '');
+  const nameHas = (word: string) =>
+    !isWholeItem && !!selectedObject?.name?.toLowerCase().includes(word);
 
   const isDoorSelected =
     selectedObject?.type === PART_TYPES.DOOR ||
-    selectedObject?.name?.toLowerCase().includes('door');
+    selectedObject?.type === PART_TYPES.DOUBLE_DOOR ||
+    nameHas('door');
 
-  //TODO :- SMIT / HARSH :- Temporary create this for design parpose
-  const isDrawerSelected =
-    selectedObject?.type === PART_TYPES.DRAWER ||
-    selectedObject?.name?.toLowerCase().includes('drawer');
+  const isDrawerSelected = selectedObject?.type === PART_TYPES.DRAWER || nameHas('drawer');
 
-  //TODO :- SMIT / HARSH :- Temporary create this for design parpose
   const isPlankSelected =
     selectedObject?.type === PART_TYPES.PLANK ||
     selectedObject?.type === PART_TYPES.VERTICAL_PLANK ||
@@ -1216,10 +1219,7 @@ const Sidebar: React.FC = () => {
       FLOOR_PLAN_TYPES.WALL,
       FLOOR_PLAN_TYPES.CWALL,
     ].includes(selectedObject.type);
-  //TODO :- SMIT / HARSH :- Temporary create this for design parpose
-
   const isFullCupboardorPlankSelected = isFullCupboard || isPlankSelected || isPlatformSelected;
-  //TODO :- SMIT / HARSH :- Temporary create this for design parpose
 
   const isDoorOrDrawerSelected = isDoorSelected || isDrawerSelected;
 
@@ -1332,13 +1332,11 @@ const Sidebar: React.FC = () => {
   const [camDiameterInput, setCamDiameterInput] = useState(resolvedCamDiameter);
   const [camHeightInput, setCamHeightInput] = useState(resolvedCamHeight);
 
-  //TODO :- SMIT / HARSH :- Temporary create this for design parpose
 
   const handleMinifixToggle = () => {
     if (minifixDisabled || !isLatestVersion) return;
     setMinifixEnabled((prev) => !prev);
   };
-  //TODO :- SMIT / HARSH :- Temporary create this for design parpose
 
   // NOTE: Open this for grooving
   // const handleGroovingToggle = () => {
@@ -1346,7 +1344,6 @@ const Sidebar: React.FC = () => {
   //   setGroovingEnabled((prev) => !prev);
   // };
 
-  //TODO :- SMIT / HARSH :- Temporary create this for design parpose
   useEffect(() => {
     setMinifixDisabled(false);
     setTopPlankDisabled(false);
@@ -2602,83 +2599,42 @@ const Sidebar: React.FC = () => {
                                 <>
                                   {/* PLANK LAYOUT - STACKED WITH CONTROLS */}
                                   {(isPlankSelected || isPlatformSelected) && (
-                                    <div className="flex flex-col gap-[0.6rem]">
-                                      {menu.fields.map((field) => (
-                                        <div
-                                          key={field.name}
-                                          className="flex flex-row items-start justify-between gap-[0rem]"
-                                        >
-                                          {/* LEFT SIDE */}
-                                          <div className="flex items-center justify-between gap-[0rem]">
-                                            {/* LEFT: LABEL */}
-                                            <p className="w-[3.5rem] text-[0.6rem] font-[700] text-[var(--primary-color)]">
-                                              {field.label}
-                                            </p>
+                                    <div className="bv-dim-list">
+                                      {menu.fields.map((field) => {
+                                        const sides = field.controls as string[] | null;
+                                        const activeSide =
+                                          field.name === 'width'
+                                            ? widthSide === 'left' ? 0 : widthSide === 'right' ? 1 : -1
+                                            : field.name === 'height'
+                                              ? heightSide === 'top' ? 0 : heightSide === 'bottom' ? 1 : -1
+                                              : depthSide === 'front' ? 0 : depthSide === 'back' ? 1 : -1;
+                                        return (
+                                          <div key={field.name} className="bv-dim-row">
+                                            <span className="bv-dim-label">{field.label}</span>
 
-                                            {field.controls && (
-                                              <div className="ml-[0rem] flex gap-[0.65rem] rounded-[0.25rem] bg-[#f2f2f2] p-[0.15rem]">
-                                                {controlIconMap[field.name]?.map((icon, idx) => {
-                                                  let isActive = false;
-                                                  if (field.name === 'width') {
-                                                    isActive =
-                                                      (idx === 0 && widthSide === 'left') ||
-                                                      (idx === 1 && widthSide === 'right');
-                                                  } else if (field.name === 'height') {
-                                                    isActive =
-                                                      (idx === 0 && heightSide === 'top') ||
-                                                      (idx === 1 && heightSide === 'bottom');
-                                                  } else if (field.name === 'depth') {
-                                                    isActive =
-                                                      (idx === 0 && depthSide === 'front') ||
-                                                      (idx === 1 && depthSide === 'back');
-                                                  }
+                                            <div className="bv-dim-seg" aria-hidden={!sides}>
+                                              {sides &&
+                                                controlIconMap[field.name]?.map((icon, idx) => (
+                                                  <button
+                                                    key={idx}
+                                                    type="button"
+                                                    title={`Grow from ${sides[idx]?.toLowerCase()}`}
+                                                    aria-label={`Grow from ${sides[idx]?.toLowerCase()}`}
+                                                    aria-pressed={activeSide === idx}
+                                                    onClick={() => handleControlClick(field.name, idx)}
+                                                    className={`bv-dim-seg-btn ${activeSide === idx ? 'bv-dim-seg-active' : ''}`}
+                                                  >
+                                                    <img src={icon} alt="" />
+                                                  </button>
+                                                ))}
+                                            </div>
 
-                                                  return (
-                                                    <button
-                                                      key={idx}
-                                                      type="button"
-                                                      onClick={() =>
-                                                        handleControlClick(field.name, idx)
-                                                      }
-                                                      className={`bg-[rgba(242, 242, 242, 1)] flex h-[1.2rem] w-[1.2rem] items-center justify-center rounded-[0.15rem] border-[0.1rem] p-[0rem] transition-all duration-150 ${
-                                                        isActive
-                                                          ? 'border-[0rem] border-[var(--border-color)] bg-[white]'
-                                                          : 'bg-[rgba(242, 242, 242, 1)] border-[0rem] border-transparent hover:bg-[#eaeaea]'
-                                                      } `}
-                                                    >
-                                                      <img
-                                                        src={icon}
-                                                        alt="control"
-                                                        className="h-[0.55rem] w-[0.55rem] cursor-pointer object-contain"
-                                                      />
-                                                    </button>
-                                                  );
-                                                })}
-                                              </div>
-                                            )}
-                                          </div>
-
-                                          {/* RIGHT SIDE INPUT */}
-                                          {field.type === 'select' ? (
-                                            <select
-                                              value={field.value ?? ''}
-                                              onChange={(e) =>
-                                                field.onValueChange(Number(e.target.value))
-                                              }
-                                              disabled={field.disabled}
-                                              className="mt-[0.25rem] mr-[1rem] h-[1.2rem] w-[3.5rem] cursor-pointer rounded-[0.1rem] border-[0.1rem] border-[var(--border-color)] bg-white p-[0rem] pl-[0.1rem] text-[0.58rem] focus:border-[var(--primary-color)] focus:outline-none"
-                                            >
-                                              {field.options?.map((opt) => (
-                                                <option key={opt} value={opt}>
-                                                  {opt}
-                                                </option>
-                                              ))}
-                                            </select>
-                                          ) : (
                                             <SidebarInputWithSuffix
-                                              wrapperClassName="relative mt-[0.25rem] mr-[1rem] w-[5rem]"
-                                              inputStyleCSS="h-[1.2rem] w-[3.5rem] [appearance:textfield] items-center justify-between rounded-[0.1rem] border-[0.1rem] border-[var(--border-color)] p-[0rem] pl-[0.3rem] pr-[1.4rem] text-[0.58rem] focus:border-[var(--primary-color)] focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                                              suffix="MM"
+                                              wrapperClassName={`bv-dim-input ${field.disabled ? 'bv-dim-locked' : ''}`}
+                                              inputStyleCSS="bv-dim-field"
+                                              suffixClassName="bv-dim-suffix"
+                                              suffix="mm"
+                                              title={field.disabled ? `${field.label} is fixed for this part` : undefined}
                                               min={field.min}
                                               step={1}
                                               type="number"
@@ -2688,9 +2644,9 @@ const Sidebar: React.FC = () => {
                                               }
                                               disabled={field.disabled}
                                             />
-                                          )}
-                                        </div>
-                                      ))}
+                                          </div>
+                                        );
+                                      })}
                                     </div>
                                   )}
 

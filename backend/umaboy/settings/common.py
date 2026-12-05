@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.0/ref/settings/
 
 # Python imports
 import os
+import warnings
 from datetime import timedelta
 from pathlib import Path
 
@@ -26,13 +27,40 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.0/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get("SECRET_KEY", "SECRET_KEY")
+def _env_bool(name: str, default: bool = False) -> bool:
+    """Read a true/false environment variable ("False" must not count as true)."""
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _env_list(name: str, default: list[str]) -> list[str]:
+    value = os.environ.get(name, "")
+    items = [item.strip() for item in value.split(",") if item.strip()]
+    return items or default
+
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get("DEBUG", False)
+DEBUG = _env_bool("DEBUG", False)
 
-ALLOWED_HOSTS = os.environ.get("HOST", "*").split(",")
+# SECURITY WARNING: keep the secret key used in production secret!
+SECRET_KEY = os.environ.get("SECRET_KEY", "")
+if not SECRET_KEY:
+    # Only a local fallback; every real server must set SECRET_KEY in its .env.
+    SECRET_KEY = "local-dev-only-insecure-secret-key"
+    warnings.warn(
+        "SECRET_KEY is not set: using an insecure local key. Set SECRET_KEY in .env.",
+        stacklevel=1,
+    )
+
+ALLOWED_HOSTS = _env_list("HOST", ["*"])
+if ALLOWED_HOSTS == ["*"] and not DEBUG:
+    warnings.warn(
+        "HOST is not set: the server accepts any Host header. "
+        "Set HOST in .env to the server's domain/IP (comma separated).",
+        stacklevel=1,
+    )
 
 # Application definition
 
@@ -129,11 +157,18 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "umaboy.authentication.OrganizationAwareJWTAuthentication",
     ),
+    # Brute-force protection for the public auth endpoints (see UserAuthViewset).
+    "DEFAULT_THROTTLE_RATES": {
+        "auth_login": os.environ.get("THROTTLE_LOGIN", "10/min"),
+        "auth_register": os.environ.get("THROTTLE_REGISTER", "10/hour"),
+        "auth_otp": os.environ.get("THROTTLE_OTP", "5/min"),
+    },
 }
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(days=1),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
+    # The frontend refreshes the access token with this, so users stay signed in for a week.
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "SLIDING_TOKEN_REFRESH_LIFETIME": timedelta(days=1),
     "SLIDING_TOKEN_LIFETIME": timedelta(days=30),
     "SLIDING_TOKEN_REFRESH_LIFETIME_LATE_USER": timedelta(days=1),
@@ -225,12 +260,19 @@ SMTP_PORT = os.environ.get("SMTP_PORT", "")
 SENDER_EMAIL = os.environ.get("SENDER_EMAIL", "")
 SENDER_PASSWORD = os.environ.get("SENDER_PASSWORD", "")
 
-CORS_ALLOW_ALL_ORIGINS = True
+# Any origin only while debugging; otherwise just the listed frontends
+# (add more with CORS_ORIGINS=https://a.com,https://b.com in .env).
+CORS_ALLOW_ALL_ORIGINS = DEBUG
 CORS_ALLOW_CREDENTIALS = True
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-    "http://13.238.162.99",
-]
+CORS_ALLOWED_ORIGINS = _env_list(
+    "CORS_ORIGINS",
+    [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://13.238.162.99",
+        "https://design.braventotechnology.com",
+    ],
+)
 # django-cors-headers compares header names case-insensitively, but preflight requests
 # typically send lowercase header names. Keep a single canonical entry here.
 CORS_ALLOW_HEADERS = list(default_headers) + [

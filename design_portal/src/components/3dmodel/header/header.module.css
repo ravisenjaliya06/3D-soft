@@ -812,3 +812,40 @@
     transform: translate(-50%, 0);
   }
 }
+
+/* "Unsaved" tag next to the design name */
+.unsavedTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.4rem 0.05rem 0.3rem;
+  font-size: 0.5rem;
+  letter-spacing: 0.06em;
+  color: #fff4d6;
+  background: rgba(245, 166, 35, 0.22);
+  border: 1px solid rgba(245, 166, 35, 0.55);
+  border-radius: var(--bv-radius-pill);
+  animation: unsavedIn 200ms ease-out;
+}
+
+.unsavedTag::before {
+  width: 5px;
+  height: 5px;
+  content: '';
+  background: #f5a623;
+  border-radius: 50%;
+}
+
+@keyframes unsavedIn {
+  from {
+    opacity: 0;
+    transform: translateX(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .unsavedTag {
+    animation: none;
+  }
+}

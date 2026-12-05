@@ -1,3 +1,4 @@
+import { notify } from '@/components/common/notify';
 import PhinxLoader from '@/components/common/PhinxLoader';
 import { API_ENDPOINT } from '@/services/ApiEndPoints';
 import commonService from '@/services/CommonService';
@@ -7,7 +8,7 @@ import Fullscreen from '@mui/icons-material/Fullscreen';
 import FullscreenExit from '@mui/icons-material/FullscreenExit';
 import Cookies from 'js-cookie';
 import type React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   LuArrowLeft,
   LuChevronDown,
@@ -43,11 +44,15 @@ import {
   selectHeaderMinifixDistance,
   selectIsLatestVersion,
 } from '../store/selectors';
+import { findOverlappingItems } from '../utils/overlapCheck';
+import { rekeyDesignScene } from '../design/sceneSingleton';
 import { CustomToast } from '../utils/CustomToast';
+import { hasUnsavedChanges, markSaved, subscribeUnsaved } from '../utils/editorSession';
 import { parseDesignIdsFromPathname } from '../utils/routeIds';
 import styles from './header.module.css';
 
 const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
+  const isUnsaved = useSyncExternalStore(subscribeUnsaved, hasUnsavedChanges, () => false);
   const dispatch = useDispatch();
   const globalDoorsOpen = useSelector((state: RootState) => state.data.globalDoorsOpen);
   const history = useSelector((state: RootState) => state.history);
@@ -88,9 +93,11 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
           // Calculate if this is the latest version
           const versions = selectedDesign.versions || [];
           const latestVersion = versions.length > 0 ? versions[0] : null;
+          // Read the URL now: a save changes the version id without a page reload.
+          const currentVersionId = parseDesignIdsFromPathname(window.location.pathname).versionId;
           const isLatest = !!(
-            !versionIdFromUrl ||
-            (latestVersion && latestVersion.id === versionIdFromUrl)
+            !currentVersionId ||
+            (latestVersion && latestVersion.id === currentVersionId)
           );
           dispatch(setIsLatestVersion(isLatest));
         }
@@ -359,7 +366,8 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey && event.key === 'd') {
+      // Ctrl+Shift+D = screenshot (plain Ctrl+D copies the selected item).
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'd') {
         event.preventDefault();
         handleScreenshot();
       }
@@ -470,7 +478,7 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
       });
 
       if (box.isEmpty()) {
-        alert('Scene is empty');
+        notify('Scene is empty');
         setIsLoading(false);
         return;
       }
@@ -535,7 +543,6 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
         }
 
         if (isBlockedByWall) {
-          console.log(`Skipping ${angle.name} angle due to wall interference.`);
           continue;
         }
 
@@ -557,7 +564,7 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
       design3D.controls.update();
 
       if (capturedAnglesCount === 0) {
-        alert(
+        notify(
           'Could not capture any angles clearly (all blocked by walls). Please adjust walls or scene.'
         );
       } else {
@@ -626,20 +633,32 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
     }, 2000);
   };
 
-  const handleSave = async () => {
-    setIsLoading(true);
-    const objectSaver = new ObjectsSaver();
-    const newVersionId = await objectSaver.saveAllObjects();
-    if (newVersionId) {
-      // Compute next version label (versions array is newest-first)
-      const nextVersionLabel = 'v' + ((designDetail?.versions?.length || 0) + 1);
+  const isSavingRef = useRef(false);
 
-      // Show success toast before navigating so users can read it
+  const handleSave = async () => {
+    /** Saves the scene as a new version and stays on the page (no reload, undo list kept). */
+
+    if (isSavingRef.current) return;
+    isSavingRef.current = true;
+    setIsLoading(true);
+    try {
+      const objectSaver = new ObjectsSaver();
+      const newVersionId = await objectSaver.saveAllObjects();
+      if (!newVersionId) return;
+
+      const nextVersionLabel = 'v' + ((designDetail?.versions?.length || 0) + 1);
+      const newUrl = `/design/${designId}/${newVersionId}`;
+
+      // Same scene, new version id: point the scene cache and the address bar at it.
+      rekeyDesignScene(designId, versionIdFromUrl, newVersionId);
+      window.history.replaceState({ ...(window.history.state || {}), as: newUrl, url: newUrl }, '', newUrl);
+      markSaved(versionIdFromUrl);
+
       toast(
         ({ closeToast }) => (
           <CustomToast
             appearance="success"
-            message={`Design saved. Version updated to ${nextVersionLabel}.`}
+            message={`Design saved as ${nextVersionLabel}.`}
             closeToast={closeToast}
           />
         ),
@@ -651,14 +670,41 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
         }
       );
 
-      // Small delay to let user see the toast, then navigate to new version
-      setTimeout(() => {
-        window.location.href = `/design/${designId}/${newVersionId}`;
-      }, 1800);
-    } else {
+      await fetchDesigns();
+
+      // Saved, but warn when cabinets sit inside each other (would cut wrong parts).
+      if (design3D?.scene) {
+        const overlaps = findOverlappingItems(design3D.scene);
+        if (overlaps.length) {
+          const [a, b] = overlaps[0];
+          const more = overlaps.length > 1 ? ` (+${overlaps.length - 1} more)` : '';
+          notify(`Check the layout: "${a}" overlaps "${b}"${more}.`);
+        }
+      }
+    } catch (err) {
+      console.error('Error saving design:', err);
+      notify('Could not save the design. Check your connection and try again.');
+    } finally {
+      isSavingRef.current = false;
       setIsLoading(false);
     }
   };
+
+  // Ctrl/⌘ + S saves (the latest version only). A ref keeps the listener on the newest handler.
+  const saveShortcutRef = useRef<() => void>(() => {});
+  saveShortcutRef.current = () => {
+    if (isLatestVersion) handleSave();
+  };
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        saveShortcutRef.current();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const headerTools = [
     {
@@ -736,7 +782,14 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
           </button>
           <span className={styles.headerDivider} aria-hidden="true" />
           <div className={styles.headerTitle}>
-            <span className={styles.headerEyebrow}>Workshop</span>
+            <span className={styles.headerEyebrow}>
+              Workshop
+              {isUnsaved && (
+                <span className={styles.unsavedTag} title="Press Ctrl+S to save">
+                  Unsaved
+                </span>
+              )}
+            </span>
             <p title={designDetail ? designDetail.design_name : 'Furniture Design'}>
               {designDetail ? designDetail.design_name : 'Furniture Design'}
             </p>
