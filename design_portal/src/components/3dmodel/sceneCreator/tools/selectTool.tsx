@@ -149,6 +149,11 @@ export class SelectObjectController {
     this._applySmallCupboardSelectOutline(this.selectedMainObject);
   }
 
+  /** The cabinet under the pointer, if any (used by Shift+click multi-select). */
+  public getHoveredCabinet(): THREE.Mesh | null {
+    return this.hoveredObject ? this._getTopParent(this.hoveredObject) : null;
+  }
+
   public clearCache() {
     this.cachedTargets = [];
     this.lastCacheUpdate = 0;

@@ -10,6 +10,7 @@ const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ['Ctrl', 'Y'], label: 'Redo (or Ctrl + Shift + Z)' },
   { keys: ['Delete'], label: 'Delete selected item (or Backspace)' },
   { keys: ['Esc'], label: 'Deselect / cancel' },
+  { keys: ['Arrows'], label: 'Move cabinets picked with Shift+click' },
   { keys: ['Ctrl', 'G'], label: 'Move mode' },
   { keys: ['Ctrl', 'E'], label: 'Rotate mode' },
   { keys: ['Ctrl', 'Shift', 'S'], label: 'Scale mode' },
@@ -20,6 +21,7 @@ const SHORTCUTS: { keys: string[]; label: string }[] = [
 
 const MOUSE: { keys: string; label: string }[] = [
   { keys: 'Double-click', label: 'Select an item' },
+  { keys: 'Shift + click', label: 'Select several cabinets' },
   { keys: 'Left drag', label: 'Rotate the view' },
   { keys: 'Right drag', label: 'Move the view' },
   { keys: 'Scroll', label: 'Zoom' },
