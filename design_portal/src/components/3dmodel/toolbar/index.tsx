@@ -441,7 +441,11 @@ const Toolbar: React.FC<ToolbarProps> = ({ threeDView, onViewModeChange, viewMod
   };
 
   /** Handle selection of a cabinet item from toolbar submenu */
-  const handleCabinetItemSelect = async (event: React.MouseEvent, item: MeshObjectData | any) => {
+  const handleCabinetItemSelect = async (
+    event: React.MouseEvent,
+    item: MeshObjectData | any,
+    dropAt?: THREE.Vector3 // floor point when the item was dragged into the room
+  ) => {
     addRecent(item.id);
     if (shouldUseStandaloneModelFlow(item)) {
       if (!threeDView || !threeDView.scene) return;
@@ -568,7 +572,10 @@ const Toolbar: React.FC<ToolbarProps> = ({ threeDView, onViewModeChange, viewMod
           threeDView.scene.add(model);
 
           // Proactively start dragging the new model for better placement
-          if (threeDView.moveHandler) {
+          if (dropAt) {
+            model.position.set(dropAt.x, model.position.y, dropAt.z);
+            position = model.position.clone();
+          } else if (threeDView.moveHandler) {
             hideFullScreenLoader();
             position = await threeDView.moveHandler.startDragging(model);
           }
@@ -608,6 +615,17 @@ const Toolbar: React.FC<ToolbarProps> = ({ threeDView, onViewModeChange, viewMod
 
       if (fullGroup) {
         const clonedGroupWithNewIds = regenerateGroupIds(fullGroup);
+        if (dropAt) {
+          // Only the root moves: the parts are placed relative to it.
+          const ids = new Set(clonedGroupWithNewIds.map((g) => g.id));
+          clonedGroupWithNewIds.forEach((g, i) => {
+            if (g.parent && ids.has(g.parent)) return;
+            clonedGroupWithNewIds[i] = {
+              ...g,
+              position: { ...g.position, x: dropAt.x, z: dropAt.z },
+            } as MeshObjectData;
+          });
+        }
         const syncManager = new SyncManager(clonedGroupWithNewIds, threeDView);
         await syncManager.syncData();
       } else if (item.type === OBJECT_TYPES.PLATFORM) {
@@ -615,7 +633,7 @@ const Toolbar: React.FC<ToolbarProps> = ({ threeDView, onViewModeChange, viewMod
         const platformItem: MeshObjectData = {
           ...item,
           id: newId,
-          position: { x: 0, y: 0.9144, z: 0 }, // Default height (3 feet)
+          position: { x: dropAt?.x ?? 0, y: 0.9144, z: dropAt?.z ?? 0 }, // Default height (3 feet)
           dimensions: { width: 100, height: 5, depth: 60 }, // Default dimensions (CM)
           scale: { x: 0.01, y: 0.01, z: 0.01 },
         };
@@ -626,7 +644,7 @@ const Toolbar: React.FC<ToolbarProps> = ({ threeDView, onViewModeChange, viewMod
         const sinkItem: MeshObjectData = {
           ...item,
           id: newId,
-          position: { x: 0, y: 0.965, z: 0 }, // Slightly above default platform height
+          position: { x: dropAt?.x ?? 0, y: 0.965, z: dropAt?.z ?? 0 }, // Slightly above default platform height
           dimensions: { width: 60, height: 20, depth: 40 }, // Default dimensions (CM)
           scale: { x: 0.01, y: 0.01, z: 0.01 },
         };
@@ -645,6 +663,54 @@ const Toolbar: React.FC<ToolbarProps> = ({ threeDView, onViewModeChange, viewMod
       handleSubmenuClick(event);
     }
   };
+
+  // Drag a cabinet or model from the catalogue and drop it where it should stand.
+  // Parts (doors, planks...) go into a selected box, so they are still added by clicking.
+  const dragItemRef = useRef<any>(null);
+  const dropItemRef = useRef(handleCabinetItemSelect);
+  dropItemRef.current = handleCabinetItemSelect;
+
+  const canDragIntoRoom = (item: any) =>
+    shouldUseStandaloneModelFlow(item) || Object.values(OBJECT_TYPES).includes(item.type);
+
+  useEffect(() => {
+    const canvas = threeDView?.renderer?.domElement;
+    if (!canvas || !threeDView?.camera) return;
+
+    const onDragOver = (e: DragEvent) => {
+      if (dragItemRef.current) e.preventDefault();
+    };
+    const onDrop = (e: DragEvent) => {
+      const item = dragItemRef.current;
+      dragItemRef.current = null;
+      if (!item) return;
+      e.preventDefault();
+
+      const rect = canvas.getBoundingClientRect();
+      const pointer = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      const raycaster = new THREE.Raycaster();
+      raycaster.setFromCamera(pointer, threeDView.camera);
+      const point = raycaster.ray.intersectPlane(
+        new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
+        new THREE.Vector3()
+      );
+      if (!point) {
+        toast.error('Drop the item on the floor.');
+        return;
+      }
+      dropItemRef.current(e as unknown as React.MouseEvent, item, point);
+    };
+
+    canvas.addEventListener('dragover', onDragOver);
+    canvas.addEventListener('drop', onDrop);
+    return () => {
+      canvas.removeEventListener('dragover', onDragOver);
+      canvas.removeEventListener('drop', onDrop);
+    };
+  }, [threeDView]);
 
   const handleSideObjectAdd = async (direction: string) => {
     if (!selectedCabinetItem) return;
@@ -1359,6 +1425,15 @@ const Toolbar: React.FC<ToolbarProps> = ({ threeDView, onViewModeChange, viewMod
                 <div
                   key={item.id}
                   className={styles.submenuItem}
+                  draggable={canDragIntoRoom(item)}
+                  onDragStart={(e) => {
+                    dragItemRef.current = item;
+                    e.dataTransfer.setData('text/plain', item.name);
+                    e.dataTransfer.effectAllowed = 'copy';
+                  }}
+                  onDragEnd={() => {
+                    dragItemRef.current = null;
+                  }}
                   onMouseEnter={() => {
                     if (item.path) {
                       // Debounce prefetch: only fetch if hovered for 50ms
