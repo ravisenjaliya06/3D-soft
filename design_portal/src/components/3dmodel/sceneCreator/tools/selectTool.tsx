@@ -9,6 +9,7 @@ import {
   OBJECT_TYPES,
   PART_TYPES,
 } from '../interface';
+import { isUserHidden, setHidden } from '../../utils/hiddenItems';
 
 export class SelectObjectController {
   private camera: THREE.PerspectiveCamera;
@@ -163,7 +164,9 @@ export class SelectObjectController {
       }
     });
     if (!target) return;
-    this.hoveredObject = this._getTopParent(target);
+    const top = this._getTopParent(target);
+    if (top.userData.userHidden) setHidden(top, false); // picked from the item list
+    this.hoveredObject = top;
     this._selectMainObject();
   }
 
@@ -354,6 +357,8 @@ export class SelectObjectController {
     // Traverse scene to find all candidate meshes
     this.scene.traverse((object) => {
       if (object instanceof THREE.Mesh) {
+        // Hidden items can't be hovered or picked.
+        if (isUserHidden(object)) return;
         // Skip objects without objectId (like the TransformControls gizmos)
         if (!object.userData.objectId && !object.userData.object_id) {
           return;

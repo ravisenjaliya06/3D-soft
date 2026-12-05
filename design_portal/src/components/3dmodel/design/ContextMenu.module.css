@@ -43,3 +43,23 @@
 .menu button.danger:hover {
   background: #fef2f2;
 }
+
+.hiddenBar {
+  position: fixed;
+  top: 112px;
+  left: 50%;
+  z-index: 1100;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: #1f2937;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 999px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+  transform: translateX(-50%);
+  cursor: pointer;
+}

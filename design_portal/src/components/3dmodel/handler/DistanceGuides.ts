@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FLOOR_PLAN_TYPES, OBJECT_TYPES } from '../sceneCreator/interface';
+import { isUserHidden } from '../utils/hiddenItems';
 import { formatLength } from '../utils/units';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -35,6 +36,7 @@ export class DistanceGuides {
     const targets: THREE.Object3D[] = [];
     scene.traverse((node) => {
       if (!(node instanceof THREE.Mesh) || !TARGET_TYPES.includes(node.userData.type)) return;
+      if (isUserHidden(node)) return;
       // Skip the moved item and anything inside it.
       for (let p: THREE.Object3D | null = node; p; p = p.parent) if (p === object) return;
       targets.push(node);

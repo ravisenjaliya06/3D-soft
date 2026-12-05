@@ -1,17 +1,18 @@
-import { useExclusivePopup } from '@/components/common/useExclusivePopup';
 import { notify } from '@/components/common/notify';
+import { useExclusivePopup } from '@/components/common/useExclusivePopup';
 import { useCallback, useEffect, useState } from 'react';
-import { LuCopy, LuPalette, LuRotateCw, LuTrash2 } from 'react-icons/lu';
+import { LuCopy, LuEye, LuEyeOff, LuPalette, LuRotateCw, LuTrash2 } from 'react-icons/lu';
 import * as THREE from 'three';
 import { FLOOR_PLAN_TYPES, OBJECT_TYPES, PART_TYPES } from '../sceneCreator/interface';
 import { deleteObject } from '../sceneCreator/utils';
 import { store } from '../store';
 import { updateObject } from '../store/dataSlice';
 import { CHANGE_MATERIAL_EVENT, requestCopySelected } from '../utils/editorSession';
+import { setHidden } from '../utils/hiddenItems';
 import styles from './ContextMenu.module.css';
 
 const MENU_WIDTH = 210;
-const MENU_HEIGHT = 200;
+const MENU_HEIGHT = 240;
 const CLICK_TOLERANCE = 5; // px; a longer right-drag moves the view instead
 
 interface MenuState {
@@ -24,6 +25,24 @@ interface MenuState {
 /** Right-click menu on an item in the 3D view. */
 export default function ContextMenu({ design3D, canEdit }: { design3D: any; canEdit: boolean }) {
   const [menu, setMenu] = useState<MenuState | null>(null);
+  const [hidden, setHiddenItems] = useState<THREE.Object3D[]>([]);
+
+  // Undo and reload rebuild the scene, which brings hidden items back.
+  useEffect(
+    () =>
+      store.subscribe(() =>
+        setHiddenItems((list) => {
+          const left = list.filter((o) => o.parent && o.userData.userHidden);
+          return left.length === list.length ? list : left;
+        })
+      ),
+    []
+  );
+
+  const showAll = () => {
+    hidden.forEach((object) => setHidden(object, false));
+    setHiddenItems([]);
+  };
   const close = useCallback(() => setMenu(null), []);
   useExclusivePopup('context', menu !== null, close);
 
@@ -90,7 +109,13 @@ export default function ContextMenu({ design3D, canEdit }: { design3D: any; canE
     };
   }, [menu, close]);
 
-  if (!menu) return null;
+  const hiddenBar = hidden.length > 0 && (
+    <button type="button" className={styles.hiddenBar} onClick={showAll}>
+      <LuEye aria-hidden="true" /> {hidden.length} hidden · Show all
+    </button>
+  );
+
+  if (!menu) return hiddenBar || null;
 
   const run = (action: () => void) => () => {
     close();
@@ -115,33 +140,46 @@ export default function ContextMenu({ design3D, canEdit }: { design3D: any; canE
     notify('Item deleted. Press Ctrl+Z to undo.', 'success');
   };
 
+  const hide = () => {
+    const { object } = menu;
+    design3D.selector?.deselect();
+    setHidden(object, true);
+    setHiddenItems((list) => [...list, object]);
+  };
+
   const isModel = menu.object.userData.type === OBJECT_TYPES.MODEL;
 
   return (
-    <div
-      className={styles.menu}
-      style={{ left: menu.x, top: menu.y, width: MENU_WIDTH }}
-      role="menu"
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      <button type="button" role="menuitem" onClick={run(() => requestCopySelected())}>
-        <LuCopy aria-hidden="true" /> Duplicate <kbd>Ctrl D</kbd>
-      </button>
-      <button type="button" role="menuitem" onClick={run(rotate)}>
-        <LuRotateCw aria-hidden="true" /> Rotate 90°
-      </button>
-      {!isModel && (
-        <button
-          type="button"
-          role="menuitem"
-          onClick={run(() => window.dispatchEvent(new Event(CHANGE_MATERIAL_EVENT)))}
-        >
-          <LuPalette aria-hidden="true" /> Change material
+    <>
+      {hiddenBar}
+      <div
+        className={styles.menu}
+        style={{ left: menu.x, top: menu.y, width: MENU_WIDTH }}
+        role="menu"
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        <button type="button" role="menuitem" onClick={run(() => requestCopySelected())}>
+          <LuCopy aria-hidden="true" /> Duplicate <kbd>Ctrl D</kbd>
         </button>
-      )}
-      <button type="button" role="menuitem" className={styles.danger} onClick={run(remove)}>
-        <LuTrash2 aria-hidden="true" /> {menu.isPart ? 'Delete part' : 'Delete'} <kbd>Del</kbd>
-      </button>
-    </div>
+        <button type="button" role="menuitem" onClick={run(rotate)}>
+          <LuRotateCw aria-hidden="true" /> Rotate 90°
+        </button>
+        {!isModel && (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={run(() => window.dispatchEvent(new Event(CHANGE_MATERIAL_EVENT)))}
+          >
+            <LuPalette aria-hidden="true" /> Change material
+          </button>
+        )}
+        <button type="button" role="menuitem" onClick={run(hide)}>
+          <LuEyeOff aria-hidden="true" /> Hide
+        </button>
+        <button type="button" role="menuitem" className={styles.danger} onClick={run(remove)}>
+          <LuTrash2 aria-hidden="true" /> {menu.isPart ? 'Delete part' : 'Delete'} <kbd>Del</kbd>
+        </button>
+      </div>
+    </>
   );
 }
