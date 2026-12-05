@@ -1,16 +1,23 @@
 import { useExclusivePopup } from '@/components/common/useExclusivePopup';
 import { useCallback, useEffect, useState } from 'react';
-import { useSelector } from 'react-redux';
 import { LuList, LuX } from 'react-icons/lu';
+import { useSelector } from 'react-redux';
 import * as THREE from 'three';
 import { FLOOR_PLAN_TYPES } from '../sceneCreator/interface';
 import { formatEnumLabel } from '../sceneCreator/utils';
 import { RootState } from '../store';
 import { isTypingTarget } from '../utils/editorSession';
+import {
+  DISPLAY_UNITS,
+  DisplayUnit,
+  formatSize,
+  getDisplayUnit,
+  setDisplayUnit,
+} from '../utils/units';
 import styles from './ItemList.module.css';
 
-/** Outer size in mm; a box item keeps its own width and depth when turned. */
-const sizeOf = (scene: THREE.Scene | undefined, id: string) => {
+/** Outer size; a box item keeps its own width and depth when turned. */
+const sizeOf = (scene: THREE.Scene | undefined, id: string, unit: DisplayUnit) => {
   let found: THREE.Object3D | undefined;
   scene?.traverse((node) => {
     if (!found && node.userData?.objectId === id) found = node;
@@ -27,12 +34,14 @@ const sizeOf = (scene: THREE.Scene | undefined, id: string) => {
     const v = new THREE.Box3().setFromObject(found).getSize(new THREE.Vector3());
     size = [v.x * 1000, v.y * 1000, v.z * 1000];
   }
-  return `${size.map((n) => Math.round(n)).join(' × ')} mm`;
+  return formatSize(size, unit);
 };
 
 /** Everything standing in the room; clicking a row selects it. */
 export default function ItemList({ design3D }: { design3D: any }) {
   const [open, setOpen] = useState(false);
+  const [unit, setUnit] = useState<DisplayUnit>('mm');
+  useEffect(() => setUnit(getDisplayUnit()), []);
   const close = useCallback(() => setOpen(false), []);
   useExclusivePopup('items', open, close);
   const objects = useSelector((state: RootState) => state.data.objects);
@@ -80,6 +89,22 @@ export default function ItemList({ design3D }: { design3D: any }) {
         >
           <div className={styles.head}>
             <h3>Items ({items.length})</h3>
+            <select
+              value={unit}
+              aria-label="Show sizes in"
+              title="Show sizes in"
+              onChange={(e) => {
+                const next = e.target.value as DisplayUnit;
+                setUnit(next);
+                setDisplayUnit(next);
+              }}
+            >
+              {DISPLAY_UNITS.map((u) => (
+                <option key={u} value={u}>
+                  {u}
+                </option>
+              ))}
+            </select>
             <button type="button" onClick={close} aria-label="Close">
               <LuX aria-hidden="true" />
             </button>
@@ -96,7 +121,7 @@ export default function ItemList({ design3D }: { design3D: any }) {
                     onClick={() => design3D?.selector?.selectById(item.id)}
                   >
                     <strong>{formatEnumLabel(item.name || item.type)}</strong>
-                    <span>{sizeOf(design3D?.scene, item.id)}</span>
+                    <span>{sizeOf(design3D?.scene, item.id, unit)}</span>
                   </button>
                 </li>
               ))}

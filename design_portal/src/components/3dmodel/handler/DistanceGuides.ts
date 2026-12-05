@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FLOOR_PLAN_TYPES, OBJECT_TYPES } from '../sceneCreator/interface';
+import { formatLength } from '../utils/units';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const COLOR = '#0d9488';
@@ -68,7 +69,7 @@ export class DistanceGuides {
 
       const a = toScreen(start);
       const b = toScreen(hit.point);
-      if (a && b) this.draw(svg, a, b, `${Math.round(hit.distance * 1000)} mm`);
+      if (a && b) this.draw(svg, a, b, formatLength(hit.distance * 1000));
     });
   }
 

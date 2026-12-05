@@ -102,3 +102,17 @@
   padding: 0.9rem;
   font-size: 0.7rem;
 }
+
+.panel .head select {
+  margin-left: auto;
+  margin-right: 0.5rem;
+  padding: 0.15rem 0.3rem;
+  font-family: var(--bv-font);
+  width: auto;
+  height: 1.5rem;
+  font-size: 0.65rem !important;
+  color: var(--bv-primary);
+  background: var(--bv-surface);
+  border: 1px solid var(--bv-border);
+  border-radius: 0.4rem;
+}
