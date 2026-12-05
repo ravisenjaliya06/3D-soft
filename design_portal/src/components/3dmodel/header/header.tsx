@@ -635,30 +635,49 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
 
   const isSavingRef = useRef(false);
 
-  const handleSave = async () => {
-    /** Saves the scene as a new version and stays on the page (no reload, undo list kept). */
+  const handleSave = async (asNewVersion = false) => {
+    /**
+     * Saves the scene into the current version, or as a new one, and stays on the page
+     * (no reload, undo list kept).
+     */
 
     if (isSavingRef.current) return;
     isSavingRef.current = true;
     setIsLoading(true);
     try {
+      // Read the URL now: a save changes the version id without a page reload.
+      const urlVersionId = parseDesignIdsFromPathname(window.location.pathname).versionId;
+      const currentVersionId = urlVersionId || designDetail?.versions?.[0]?.id;
+      const overwrite = !asNewVersion && !!currentVersionId;
+
       const objectSaver = new ObjectsSaver();
-      const newVersionId = await objectSaver.saveAllObjects();
-      if (!newVersionId) return;
+      const savedVersionId = await objectSaver.saveAllObjects(
+        overwrite ? currentVersionId : undefined
+      );
+      if (!savedVersionId) return;
 
-      const nextVersionLabel = 'v' + ((designDetail?.versions?.length || 0) + 1);
-      const newUrl = `/design/${designId}/${newVersionId}`;
+      const versionCount = designDetail?.versions?.length || 0;
+      const versionLabel = overwrite ? 'v' + (versionCount || 1) : 'v' + (versionCount + 1);
 
-      // Same scene, new version id: point the scene cache and the address bar at it.
-      rekeyDesignScene(designId, versionIdFromUrl, newVersionId);
-      window.history.replaceState({ ...(window.history.state || {}), as: newUrl, url: newUrl }, '', newUrl);
-      markSaved(versionIdFromUrl);
+      if (!overwrite) {
+        const newUrl = `/design/${designId}/${savedVersionId}`;
+        // Same scene, new version id: point the scene cache and the address bar at it.
+        rekeyDesignScene(designId, urlVersionId || '', savedVersionId);
+        window.history.replaceState(
+          { ...(window.history.state || {}), as: newUrl, url: newUrl },
+          '',
+          newUrl
+        );
+      }
+      markSaved(urlVersionId);
 
       toast(
         ({ closeToast }) => (
           <CustomToast
             appearance="success"
-            message={`Design saved as ${nextVersionLabel}.`}
+            message={
+              overwrite ? `${versionLabel} saved.` : `Design saved as ${versionLabel}.`
+            }
             closeToast={closeToast}
           />
         ),
@@ -740,7 +759,7 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
       name: 'Save Design',
       icon: assets.save,
       disabled: !isLatestVersion,
-      onClick: handleSave,
+      onClick: () => handleSave(),
     },
     {
       option: 'screenshot',
@@ -817,6 +836,18 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
               {isVersionDropdownOpen && (
                 <div className={styles.versionDropdown} ref={versionDropdownRef}>
                   <p className={styles.versionDropdownTitle}>Saved versions</p>
+                  {isLatestVersion && (
+                    <button
+                      type="button"
+                      className={styles.saveNewButton}
+                      onClick={() => {
+                        setIsVersionDropdownOpen(false);
+                        handleSave(true);
+                      }}
+                    >
+                      Save as new version
+                    </button>
+                  )}
                   {designDetail.versions.map((v, index) => (
                     <div
                       key={v.id}

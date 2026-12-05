@@ -292,6 +292,8 @@ class SceneGetSerializer(serializers.Serializer):
 class ScenePayloadSerializer(serializers.Serializer):
     design_id = serializers.UUIDField()
     items = serializers.ListField(required=False)
+    # Set to overwrite that version ("Save"); leave out to create a new version.
+    version_id = serializers.UUIDField(required=False)
     ROOT_ITEM_FIELDS = {
         "name",
         "type",
@@ -556,14 +558,32 @@ class ScenePayloadSerializer(serializers.Serializer):
         is_library = request.query_params.get("is_library", "false").lower() == "true"
 
         design = self._get_design(validated_data["design_id"], organization)
+        version_id = None if is_library else validated_data.get("version_id")
         version = None
-        if not is_library:
+        if version_id:
+            version = (
+                DesignVersion.objects.filter(design=design)
+                .order_by("-created_at")
+                .first()
+            )
+            if not version or version.id != version_id:
+                raise serializers.ValidationError(
+                    {
+                        "detail": "A newer version of this design exists. "
+                        "Reload the page before saving."
+                    }
+                )
+        elif not is_library:
             version = DesignVersion.objects.create(design=design)
 
         if items is None:
             return {}
 
         with transaction.atomic():
+            # Overwriting: replace the version's items. A failure below rolls this back.
+            if version_id:
+                DesignCatalog.objects.filter(version=version, is_library=False).delete()
+                version.save(update_fields=["updated_at"])
 
             temp_key_to_catalog: dict[str, DesignCatalog] = {}
             frontend_id_to_temp_keys: dict[str, list[str]] = {}

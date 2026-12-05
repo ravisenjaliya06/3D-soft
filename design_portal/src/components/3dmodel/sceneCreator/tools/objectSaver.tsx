@@ -261,12 +261,13 @@ export class ObjectsSaver {
     }
   }
 
-  private async _createAPICallForDesign() {
+  private async _createAPICallForDesign(versionId?: string) {
     const snakedItems = convertKeysToSnake(this.payloadData);
     const { designId } = parseDesignIdsFromPathname(window.location.pathname);
     const payload = {
       design_id: designId,
       items: snakedItems,
+      ...(versionId ? { version_id: versionId } : {}),
     };
     const response = await CommonService.post(
       API_ENDPOINT.CREATE_LIBRARY_CATALOGS(false, true),
@@ -283,16 +284,16 @@ export class ObjectsSaver {
   }
 
   /**
-   * Saves all objects in the scene
+   * Saves all objects in the scene: into `versionId` when given, else as a new version
    */
-  public async saveAllObjects() {
+  public async saveAllObjects(versionId?: string) {
     this._clearPayloadData();
     if (store.getState().data.objects.length === 0) {
       this._showError('Add at least one item before saving the design.');
       return null;
     }
     if (this._getAllObjectsData()) {
-      return await this._createAPICallForDesign();
+      return await this._createAPICallForDesign(versionId);
     }
     return null;
   }

@@ -273,6 +273,24 @@
   background-color: var(--bv-accent);
 }
 
+.saveNewButton {
+  width: 100%;
+  margin-bottom: 0.4rem;
+  padding: 0.5rem 0.6rem;
+  font-family: var(--bv-font);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--bv-on-accent);
+  background-color: var(--bv-primary);
+  border: none;
+  border-radius: var(--bv-radius-pill);
+  cursor: pointer;
+}
+
+.saveNewButton:hover {
+  background-color: var(--bv-accent);
+}
+
 /* Centre tools capsule */
 
 .headerTools {

@@ -6,7 +6,7 @@ import pytest
 from rest_framework import status
 
 # App imports
-from design.models import DesignVersion
+from design.models import DesignCatalog, DesignVersion
 from tests.model_factory import new_design_version
 from tests.testing import DEFAULT_DATABASE, APIBaseTestCase
 
@@ -78,3 +78,37 @@ class DesignVersionsAPITestCase(APIBaseTestCase):
         )
         self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
         self.assertIsNotNone(resp.data.get("version_id"))
+
+    def test_save_with_version_id_overwrites_latest_version_only(
+        self: "DesignVersionsAPITestCase",
+    ) -> None:
+        headers = self.get_headers  # the token is only added on the first read
+
+        def save(name: str, **extra) -> object:
+            return self.client.post(
+                reverse("design_catalogs") + "?is_library=false",
+                data={
+                    "design_id": str(self.design.id),
+                    "items": [{"id": "A", "name": name, "type": "plank"}],
+                    **extra,
+                },
+                format="json",
+                headers=headers,
+            )
+
+        first = save("one")
+        version_id = str(first.data["version_id"])
+        count = DesignVersion.objects.filter(design=self.design).count()
+
+        again = save("two", version_id=version_id)
+        self.assertEqual(again.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(str(again.data["version_id"]), version_id)
+        self.assertEqual(DesignVersion.objects.filter(design=self.design).count(), count)
+        names = DesignCatalog.objects.filter(version_id=version_id)
+        self.assertEqual([c.name for c in names], ["two"])
+
+        save("newer")
+        stale = save("three", version_id=version_id)
+        self.assertEqual(stale.status_code, status.HTTP_400_BAD_REQUEST)
+        names = DesignCatalog.objects.filter(version_id=version_id)
+        self.assertEqual([c.name for c in names], ["two"])
