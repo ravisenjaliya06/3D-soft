@@ -154,6 +154,19 @@ export class SelectObjectController {
     return this.hoveredObject ? this._getTopParent(this.hoveredObject) : null;
   }
 
+  /** Selects an item by its id (used by the item list). */
+  public selectById(objectId: string) {
+    let target: THREE.Mesh | null = null;
+    this.scene.traverse((node) => {
+      if (!target && node instanceof THREE.Mesh && node.userData.objectId === objectId) {
+        target = node;
+      }
+    });
+    if (!target) return;
+    this.hoveredObject = this._getTopParent(target);
+    this._selectMainObject();
+  }
+
   public clearCache() {
     this.cachedTargets = [];
     this.lastCacheUpdate = 0;

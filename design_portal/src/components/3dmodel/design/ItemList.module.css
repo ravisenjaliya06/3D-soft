@@ -1,0 +1,104 @@
+/* Item list (bottom-left of the editor, beside the estimate button) */
+.trigger {
+  position: fixed;
+  bottom: 1rem;
+  left: 14rem;
+  z-index: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 2.3rem;
+  padding: 0 0.85rem 0 0.75rem;
+  font-family: var(--bv-font);
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--bv-primary);
+  background: var(--bv-surface);
+  border: 1px solid var(--bv-border);
+  border-radius: var(--bv-radius-pill);
+  box-shadow: 0 0.4rem 1rem rgba(4, 30, 40, 0.14);
+  cursor: pointer;
+}
+
+.trigger:hover,
+.trigger[aria-expanded='true'] {
+  color: var(--bv-on-primary);
+  background: var(--bv-primary);
+}
+
+.panel {
+  position: fixed;
+  bottom: 3.9rem;
+  left: 4.6rem;
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  width: 16rem;
+  max-height: min(24rem, calc(100vh - 8rem));
+  overflow: hidden;
+  font-family: var(--bv-font);
+  background: var(--bv-surface);
+  border: 1px solid var(--bv-border);
+  border-radius: 1rem;
+  box-shadow: 0 1rem 2.4rem rgba(4, 30, 40, 0.2);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.7rem 0.8rem;
+  color: var(--bv-primary);
+  border-bottom: 1px solid var(--bv-border);
+}
+
+.head h3 {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.head button {
+  display: inline-flex;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.panel ul {
+  margin: 0;
+  padding: 0.35rem;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.panel li button {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  font-family: var(--bv-font);
+  font-size: 0.7rem;
+  text-align: left;
+  color: var(--bv-primary);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.6rem;
+  cursor: pointer;
+}
+
+.panel li span {
+  font-size: 0.6rem;
+  opacity: 0.7;
+}
+
+.panel li button:hover,
+.panel li button.active {
+  border-color: var(--bv-primary);
+}
+
+.empty {
+  margin: 0;
+  padding: 0.9rem;
+  font-size: 0.7rem;
+}

@@ -14,6 +14,7 @@ import { ObjectsSaver } from '../sceneCreator/tools/objectSaver';
 import { OutlineManager } from '../sceneCreator/tools/quickHideTool';
 import { deleteObject } from '../sceneCreator/utils';
 import ContextMenu from './ContextMenu';
+import ItemList from './ItemList';
 import MultiSelect from './MultiSelect';
 import { store } from '../store';
 import { setHoverdMesh, updateObject } from '../store/dataSlice';
@@ -507,6 +508,7 @@ const Design: React.FC<DesignProps> = ({ setDesign3D }) => {
       )}
       <ContextMenu design3D={design3D} canEdit={isLatestVersion} />
       <MultiSelect design3D={design3D} canEdit={isLatestVersion} />
+      <ItemList design3D={design3D} />
       <ShortcutsHelp />
       <EstimatePanel />
       {showSavePopup && (
