@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OBJECT_TYPES } from '../sceneCreator/interface';
+import { updateEdges } from '../sceneCreator/utils';
 import { store } from '../store';
 import { removeObject, updateObject } from '../store/dataSlice';
 import { updatePlatformHolesForSink } from '../utils/holeManager';
@@ -266,6 +267,7 @@ export class MoveHandler implements IMoveHandler {
     this.draggedObject = object;
     this.dragOffset.set(0, 0, 0); // Reset drag offset so object snaps perfectly to mouse when started from UI
     this.isDragging = true;
+    const restore = this.rememberPlacement(object);
 
     return new Promise((resolve) => {
       // Define event handlers
@@ -288,6 +290,9 @@ export class MoveHandler implements IMoveHandler {
           this.isDragging = false;
           this.draggedObject = null;
           cleanup();
+          // Cancelled: put the item back where it was.
+          restore();
+          this.renderer.render(this.scene, this.camera);
           resolve(null);
         }
       };
@@ -311,6 +316,31 @@ export class MoveHandler implements IMoveHandler {
         });
       };
     });
+  }
+
+  /** Returns a function that undoes everything moving and snapping can change. */
+  private rememberPlacement(object: THREE.Object3D) {
+    const position = object.position.clone();
+    const rotation = object.quaternion.clone();
+    const visible = object.visible;
+    const mesh = object as THREE.Mesh;
+    const box =
+      mesh.geometry instanceof THREE.BoxGeometry ? { ...mesh.geometry.parameters } : null;
+
+    return () => {
+      object.position.copy(position);
+      object.quaternion.copy(rotation);
+      object.visible = visible;
+      // Snapping to a wall can stretch a platform to the wall's width.
+      if (box && mesh.geometry instanceof THREE.BoxGeometry) {
+        if (mesh.geometry.parameters.width !== box.width) {
+          mesh.geometry.dispose();
+          mesh.geometry = new THREE.BoxGeometry(box.width, box.height, box.depth);
+          updateEdges(mesh, mesh.geometry);
+        }
+      }
+      object.updateMatrixWorld(true);
+    };
   }
 
   public disableDragging() {
