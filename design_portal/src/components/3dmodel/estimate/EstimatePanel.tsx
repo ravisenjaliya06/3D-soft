@@ -1,10 +1,9 @@
+import { notify } from '@/components/common/notify';
+import { useExclusivePopup } from '@/components/common/useExclusivePopup';
 import { API_ENDPOINT } from '@/services/ApiEndPoints';
 import commonService from '@/services/CommonService';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSelector } from 'react-redux';
-import { notify } from '@/components/common/notify';
-import { useExclusivePopup } from '@/components/common/useExclusivePopup';
 import {
   LuCalculator,
   LuFileDown,
@@ -14,13 +13,16 @@ import {
   LuWrench,
   LuX,
 } from 'react-icons/lu';
+import { useSelector } from 'react-redux';
 import { getThreeDViewOnly } from '../design/sceneSingleton';
 import { MeshObjectData } from '../sceneCreator/interface';
 import { RootState } from '../store';
 import { buildEstimate, cutListCsv, DEFAULT_SHEET } from '../utils/estimate';
-import { downloadQuotationPdf } from '../utils/quotationPdf';
+import { downloadQuotationPdf, quotationPdfBlob } from '../utils/quotationPdf';
 import { gettingDesignID, gettingVersionID } from '../utils/routeIds';
+import { exportSceneForShare } from '../utils/shareScene';
 import styles from './EstimatePanel.module.css';
+import ShareLinks from './ShareLinks';
 
 const money = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -69,42 +71,60 @@ export default function EstimatePanel() {
   const isEmpty = !!estimate && !estimate.sheetLines.length && !estimate.pieceLines.length;
 
   const [downloading, setDownloading] = useState(false);
+  const quotationInfo = async (designId: string) => {
+    // Customer / project details and the company name (read only).
+    const [designRes, userRes] = await Promise.all([
+      commonService.get(API_ENDPOINT.GET_DESIGN_DETAILS(designId)).catch(() => null),
+      commonService.get(API_ENDPOINT.GET_USER_DETAILS).catch(() => null),
+    ]);
+    const d = (designRes?.status === 200 ? designRes.data : {}) as Record<string, string>;
+    const u = (userRes?.status === 200 ? userRes.data : {}) as Record<string, string>;
+
+    // Picture of the room as it is on screen now.
+    let image: string | undefined;
+    const view = getThreeDViewOnly(designId, gettingVersionID());
+    if (view?.renderer && view.scene && view.camera) {
+      view.renderer.render(view.scene, view.camera);
+      image = view.renderer.domElement.toDataURL('image/png');
+    }
+
+    return {
+      companyName: u.organization_display_name || u.selected_organization_name,
+      designName: d.design_name,
+      quoteNumber: d.project_code || `Q-${designId.slice(0, 8).toUpperCase()}`,
+      projectType: d.project_type,
+      orderNumber: d.order_number,
+      customerName: d.customer_name,
+      customerCompany: d.customer_company,
+      customerAddress: d.customer_address,
+      customerGstin: d.customer_gstin,
+      customerContact: d.customer_contact,
+      customerEmail: d.customer_email,
+      sheet,
+      image,
+    };
+  };
+
+  /** Frozen copy of what is on screen, for the client link. */
+  const buildShare = async () => {
+    const designId = gettingDesignID();
+    const view = designId ? getThreeDViewOnly(designId, gettingVersionID()) : null;
+    if (!estimate || !designId || !view?.scene) throw new Error('Design not ready');
+    const info = await quotationInfo(designId);
+    return {
+      model: await exportSceneForShare(view.scene),
+      pdf: quotationPdfBlob(estimate, info),
+      total: estimate.total,
+      company: info.companyName || '',
+    };
+  };
+
   const handleDownload = async () => {
     const designId = gettingDesignID();
     if (!estimate || !designId || downloading) return;
     setDownloading(true);
     try {
-      // Customer / project details and the company name (read only).
-      const [designRes, userRes] = await Promise.all([
-        commonService.get(API_ENDPOINT.GET_DESIGN_DETAILS(designId)).catch(() => null),
-        commonService.get(API_ENDPOINT.GET_USER_DETAILS).catch(() => null),
-      ]);
-      const d = (designRes?.status === 200 ? designRes.data : {}) as Record<string, string>;
-      const u = (userRes?.status === 200 ? userRes.data : {}) as Record<string, string>;
-
-      // Picture of the room as it is on screen now.
-      let image: string | undefined;
-      const view = getThreeDViewOnly(designId, gettingVersionID());
-      if (view?.renderer && view.scene && view.camera) {
-        view.renderer.render(view.scene, view.camera);
-        image = view.renderer.domElement.toDataURL('image/png');
-      }
-
-      downloadQuotationPdf(estimate, {
-        companyName: u.organization_display_name || u.selected_organization_name,
-        designName: d.design_name,
-        quoteNumber: d.project_code || `Q-${designId.slice(0, 8).toUpperCase()}`,
-        projectType: d.project_type,
-        orderNumber: d.order_number,
-        customerName: d.customer_name,
-        customerCompany: d.customer_company,
-        customerAddress: d.customer_address,
-        customerGstin: d.customer_gstin,
-        customerContact: d.customer_contact,
-        customerEmail: d.customer_email,
-        sheet,
-        image,
-      });
+      downloadQuotationPdf(estimate, await quotationInfo(designId));
     } catch (err) {
       console.error('Quotation PDF failed:', err);
       notify('Could not create the quotation. Please try again.');
@@ -216,9 +236,7 @@ export default function EstimatePanel() {
                 </section>
               ))}
 
-            {isEmpty && (
-              <p className={styles.empty}>Add furniture to the room to see its price.</p>
-            )}
+            {isEmpty && <p className={styles.empty}>Add furniture to the room to see its price.</p>}
 
             {tab === 'price' && estimate.sheetLines.length > 0 && (
               <section>
@@ -234,7 +252,8 @@ export default function EstimatePanel() {
                           {l.thickness ? <em>{l.thickness} mm</em> : null}
                         </span>
                         <span className={styles.lineMeta}>
-                          {l.sheets} sheet{l.sheets === 1 ? '' : 's'} × {l.rate ? money.format(l.rate) : '—'}
+                          {l.sheets} sheet{l.sheets === 1 ? '' : 's'} ×{' '}
+                          {l.rate ? money.format(l.rate) : '—'}
                           {' · '}
                           {l.parts} parts, {l.areaM2.toFixed(2)} m²
                         </span>
@@ -292,11 +311,7 @@ export default function EstimatePanel() {
           )}
 
           {tab === 'price' && estimate.missingPrices > 0 && (
-            <button
-              type="button"
-              className={styles.warn}
-              onClick={() => router.push('/material')}
-            >
+            <button type="button" className={styles.warn} onClick={() => router.push('/material')}>
               <LuTriangleAlert aria-hidden="true" />
               {estimate.missingPrices} material{estimate.missingPrices === 1 ? ' has' : 's have'} no
               price. Set it in Materials →
@@ -324,6 +339,14 @@ export default function EstimatePanel() {
               )}
               {downloading ? 'Preparing quotation…' : 'Download quotation (PDF)'}
             </button>
+          )}
+
+          {tab === 'price' && !isEmpty && (
+            <ShareLinks
+              designId={gettingDesignID() || ''}
+              disabled={downloading}
+              build={buildShare}
+            />
           )}
 
           <p className={styles.note}>

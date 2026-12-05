@@ -13,6 +13,8 @@ export const API_ENDPOINT = {
   GET_TEXTURES: 'material/finishes/?type=Texture',
   GET_DESIGN_CATALOG_ITEMS: (design_id: string, version_id?: string) =>
     `design/catalogs/?design_id=${design_id}${version_id ? `&version_id=${version_id}` : ''}`,
+  DESIGN_SHARES: (designID: string) => `design/${designID}/shares/`,
+  DELETE_DESIGN_SHARE: (shareId: string) => `design/shares/${shareId}/`,
   RENAME_DESIGN_VERSION: (versionId: string) => `design/versions/${versionId}/`,
   GET_DESIGN_SETTINGS: (designID: string) => `design/${designID}/settings/`,
   GET_DESIGN_NESTING_SHEET: (designID: string, sheetID: string) =>

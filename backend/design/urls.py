@@ -2,6 +2,7 @@
 from django.urls import path
 
 # App imports
+from design.share import DesignShareDeleteView, DesignShareView, PublicShareView
 from design.views import (
     DesignCatalogViewSet,
     DesignSettingViewset,
@@ -34,6 +35,26 @@ urlpatterns = [
         NestingFileViewSet.as_view({"get": "list"}),
         name="nesting_files",
     ),
+    # Client share links (public/ needs no sign-in)
+    path("public/<str:token>/", PublicShareView.as_view(), name="public_share"),
+    path(
+        "public/<str:token>/model/",
+        PublicShareView.as_view(),
+        {"part": "model"},
+        name="public_share_model",
+    ),
+    path(
+        "public/<str:token>/pdf/",
+        PublicShareView.as_view(),
+        {"part": "pdf"},
+        name="public_share_pdf",
+    ),
+    path(
+        "shares/<uuid:share_id>/",
+        DesignShareDeleteView.as_view(),
+        name="design_share_delete",
+    ),
+    path("<uuid:design_id>/shares/", DesignShareView.as_view(), name="design_shares"),
     # Design Version
     path(
         "versions/",

@@ -1,0 +1,81 @@
+.page {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--bv-font);
+  background: #e7e3dc;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 2rem;
+  padding: 0.8rem 1.2rem;
+  color: #fff;
+  background: var(--bv-primary);
+}
+
+.header > div:first-child {
+  margin-right: auto;
+}
+
+.header span {
+  display: block;
+  font-size: 0.65rem;
+  opacity: 0.75;
+}
+
+.header h1 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.total strong {
+  font-size: 1.15rem;
+}
+
+.header a {
+  padding: 0.55rem 1.1rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--bv-primary);
+  text-decoration: none;
+  background: #fff;
+  border-radius: 999px;
+}
+
+.viewer {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.viewer canvas {
+  display: block;
+}
+
+.message,
+.hint {
+  position: absolute;
+  left: 50%;
+  margin: 0;
+  padding: 0.5rem 1rem;
+  font-size: 0.72rem;
+  text-align: center;
+  background: #fff;
+  border-radius: 999px;
+  transform: translateX(-50%);
+}
+
+.message {
+  top: 50%;
+}
+
+.hint {
+  bottom: 1rem;
+  white-space: nowrap;
+  opacity: 0.85;
+}

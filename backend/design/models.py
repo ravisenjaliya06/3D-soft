@@ -333,3 +333,20 @@ class NestingFile(models.Model):
 
     def __str__(self: "NestingFile") -> str:
         return f"{self.file_type} - {self.file_name}"
+
+
+class DesignShare(models.Model):
+    """A client link: a frozen copy of a design, readable without signing in."""
+
+    id = models.UUIDField(
+        default=uuid.uuid4, editable=False, primary_key=True, unique=True
+    )
+    design = models.ForeignKey(Design, on_delete=models.CASCADE, related_name="shares")
+    token = models.CharField(max_length=64, unique=True)
+    title = models.CharField(max_length=255)
+    company = models.CharField(max_length=150, blank=True)
+    total = models.DecimalField(max_digits=12, decimal_places=2)
+    model_file = models.FileField(upload_to="share_files")
+    pdf_file = models.FileField(upload_to="share_files")
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)

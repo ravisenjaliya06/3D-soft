@@ -30,10 +30,14 @@ const SOFT: [number, number, number] = [243, 248, 250];
 const n = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2, minimumFractionDigits: 2 });
 const rs = (v: number) => `Rs. ${n.format(v || 0)}`;
 
-const fileSafe = (s: string) => s.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'design';
+const fileSafe = (s: string) =>
+  s
+    .replace(/[^\w\- ]+/g, '')
+    .trim()
+    .replace(/\s+/g, '-') || 'design';
 
 /** Builds the client quotation PDF and starts the download. */
-export function downloadQuotationPdf(estimate: Estimate, info: QuotationInfo) {
+function buildQuotation(estimate: Estimate, info: QuotationInfo) {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
@@ -160,7 +164,12 @@ export function downloadQuotationPdf(estimate: Estimate, info: QuotationInfo) {
     didDrawCell: (data) => {
       if (data.section === 'body') {
         doc.setDrawColor(...LINE);
-        doc.line(data.cell.x, data.cell.y + data.cell.height, data.cell.x + data.cell.width, data.cell.y + data.cell.height);
+        doc.line(
+          data.cell.x,
+          data.cell.y + data.cell.height,
+          data.cell.x + data.cell.width,
+          data.cell.y + data.cell.height
+        );
       }
     },
   });
@@ -224,5 +233,15 @@ export function downloadQuotationPdf(estimate: Estimate, info: QuotationInfo) {
     doc.text(`Page ${p} of ${pages}`, W - M, H - 20, { align: 'right' });
   }
 
-  doc.save(`Quotation-${fileSafe(info.designName || 'design')}-${info.quoteNumber || date(today)}.pdf`);
+  const fileName = `Quotation-${fileSafe(info.designName || 'design')}-${info.quoteNumber || date(today)}.pdf`;
+  return { doc, fileName };
 }
+
+export function downloadQuotationPdf(estimate: Estimate, info: QuotationInfo) {
+  const { doc, fileName } = buildQuotation(estimate, info);
+  doc.save(fileName);
+}
+
+/** The same quotation as a file in memory (for the client link). */
+export const quotationPdfBlob = (estimate: Estimate, info: QuotationInfo): Blob =>
+  buildQuotation(estimate, info).doc.output('blob');
