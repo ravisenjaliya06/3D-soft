@@ -89,6 +89,7 @@ const isSignificantHistoryChange = (
         grooves: obj.grooves,
         panelDesign: obj.panelDesign,
         floorData: obj.floorData,
+        openings: obj.openings,
       }))
       .sort((a, b) => a.id.localeCompare(b.id));
 

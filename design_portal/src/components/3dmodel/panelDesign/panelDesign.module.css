@@ -1396,3 +1396,45 @@
 .pointMode:focus-within {
   box-shadow: 0 0 0 3px var(--bv-accent-glow);
 }
+
+.openingAdd {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.openingAddButton {
+  padding: 0 14px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  cursor: pointer;
+  background: var(--bv-primary);
+  border: 0;
+  border-radius: 8px;
+}
+
+.openingRow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.openingName {
+  flex: 1;
+  min-width: 0;
+}
+
+.openingRow input {
+  width: 70px;
+}
+
+.openingRemove {
+  padding: 4px;
+  color: var(--bv-danger);
+  cursor: pointer;
+  background: none;
+  border: 0;
+}

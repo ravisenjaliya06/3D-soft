@@ -20,6 +20,7 @@ import {
   PART_TYPES,
   TEXTURE_GRAIN,
 } from './interface';
+import { OPENING_PART, openingParts, wallGeometry, wallUnits } from './openings';
 import { BandingTool } from './tools/bandingTool';
 import { GroovingTool } from './tools/groovingTool';
 import { convertKeysToCamel, globalTextureLoader, normalizeUVs, updateEdges } from './utils';
@@ -410,6 +411,15 @@ export class MeshBuilder {
         return geometry;
       }
     }
+    if (this.meshData.type === FLOOR_PLAN_TYPES.WALL && this.meshData.openings?.length) {
+      const { width = 0, height = 0, depth = 0 } = this.meshData.dimensions ?? {};
+      if (width > 0 && height > 0 && depth > 0) {
+        return wallGeometry(
+          wallUnits({ width, height, depth }, this.meshData.scale),
+          this.meshData.openings
+        );
+      }
+    }
     let geometry: THREE.BufferGeometry;
     switch (this.meshData.geometryType) {
       case GEOMETRY.BOX_GEOMETRY:
@@ -447,6 +457,23 @@ export class MeshBuilder {
   private _setRotation(mesh: THREE.Mesh) {
     if (!this.meshData.rotation) return;
     mesh.rotation.set(this.meshData.rotation.x, this.meshData.rotation.y, this.meshData.rotation.z);
+  }
+
+  /** Frames, door leaves and window glass of a wall's openings. */
+  private _syncOpeningParts(mesh: THREE.Mesh) {
+    if (this.meshData.type !== FLOOR_PLAN_TYPES.WALL) return;
+    [...mesh.children]
+      .filter((child) => child.userData[OPENING_PART])
+      .forEach((child) => {
+        mesh.remove(child);
+        (child as THREE.Mesh).geometry.dispose();
+      });
+    const { width = 0, height = 0, depth = 0 } = this.meshData.dimensions ?? {};
+    if (!this.meshData.openings?.length || !(width > 0 && height > 0 && depth > 0)) return;
+    openingParts(
+      this.meshData.openings,
+      wallUnits({ width, height, depth }, this.meshData.scale)
+    ).forEach((part) => mesh.add(part));
   }
 
   private _setScale(mesh: THREE.Mesh) {
@@ -952,6 +979,7 @@ export class MeshBuilder {
     // Now compute the real geometry (possibly with CSG)
     this.geometryPromise = this._getGeometry().then(async (geometry) => {
       mesh.geometry = geometry;
+      this._syncOpeningParts(mesh);
       await this._handleMaterial();
       this._createGrooving();
       updateEdges(mesh, geometry, {
@@ -1254,10 +1282,17 @@ export class MeshBuilder {
         mesh.material = this._getMaterial();
       }
     }
-    if (changes.dimensions || changes.holes || changes.panelDesign || changes.floorData) {
+    if (
+      changes.dimensions ||
+      changes.holes ||
+      changes.panelDesign ||
+      changes.floorData ||
+      changes.openings
+    ) {
       mesh.geometry.dispose();
       const geometry = await this._getGeometry();
       mesh.geometry = geometry;
+      this._syncOpeningParts(mesh);
       updateEdges(mesh, geometry, {
         panelHoles: this.meshData.panelDesign?.holes,
         curveControls: this.meshData.panelDesign?.curveControls,

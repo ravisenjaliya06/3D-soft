@@ -3,6 +3,7 @@ import { ThreeDView } from '../design/interface';
 import { MoveHandler } from '../handler/moveHandler';
 import { Dimensions } from '../interface';
 import { MinifixConnection, MinifixHole } from '../minifix/types';
+import type { WallOpening } from './openings';
 import { PanelDesignData } from '../panelDesign/types';
 import { Position, Rotation } from '../store/interface';
 
@@ -197,6 +198,8 @@ export interface MeshObjectData {
   minifixHoles?: MinifixHole[];
   minifixConnections?: MinifixConnection[];
   edgeBanding?: EdgeBandingState;
+  /** Doors and windows (walls only). */
+  openings?: WallOpening[];
   compartmentDimensions?: Dimensions;
 
   // Per-cupboard minifix settings (stored when cupboard is created)
