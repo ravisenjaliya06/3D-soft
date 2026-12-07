@@ -43,6 +43,7 @@ import {
   OBJECT_TYPES,
   PART_TYPES,
 } from '../sceneCreator/interface';
+import { buildReadyUnit, READY_CATEGORY, readyMenuItems } from '../library/readyUnits';
 import { SyncManager } from '../sceneCreator/syncState';
 import { formatEnumLabel } from '../sceneCreator/utils';
 import { store } from '../store';
@@ -610,6 +611,16 @@ const Toolbar: React.FC<ToolbarProps> = ({ threeDView, onViewModeChange, viewMod
       return;
     }
 
+    if (item.readyKey) {
+      const parts = buildReadyUnit(item.readyKey, cabinetItems, dropAt);
+      if (!parts) {
+        toast.error('Add at least one cabinet to the library first: its materials are used.');
+        return;
+      }
+      await new SyncManager(parts, threeDView).syncData();
+      return;
+    }
+
     if (Object.values(OBJECT_TYPES).includes(item.type)) {
       const fullGroup = cabinetItems.find((group) => group.some((g) => g.id === item.id));
 
@@ -970,6 +981,7 @@ const Toolbar: React.FC<ToolbarProps> = ({ threeDView, onViewModeChange, viewMod
   ];
 
   const furnitureTools = [
+    { option: READY_CATEGORY, icon: assets.cabinet_svg },
     { option: 'Kitchen', icon: assets.kitchen },
     { option: 'Cabinet', icon: assets.cabinet_svg },
     { option: 'Parts', icon: assets.part_icon },
@@ -988,6 +1000,10 @@ const Toolbar: React.FC<ToolbarProps> = ({ threeDView, onViewModeChange, viewMod
   ];
 
   const getFilteredCabinetItems = (category: string) => {
+    if (category === READY_CATEGORY) {
+      const q = searchQuery.toLowerCase();
+      return readyMenuItems().filter((item) => item.name.toLowerCase().includes(q));
+    }
     const categoryFilters: Record<string, string[]> = {
       Parts: Object.values(PART_TYPES),
       Cabinet: Object.values(OBJECT_TYPES),

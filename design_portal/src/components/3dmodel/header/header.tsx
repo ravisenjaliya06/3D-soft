@@ -26,7 +26,8 @@ import RenderView from '../render/RenderView';
 import { ObjectsSaver } from '../sceneCreator/tools/objectSaver';
 import { CabinetMotionController } from '../sceneCreator/tools/openCloseTool';
 import { deleteObject } from '../sceneCreator/utils';
-import { RootState } from '../store';
+import { RootState, store } from '../store';
+import { downloadFloorPlanPdf } from '../utils/drawingsPdf';
 import {
   setActiveDesignCamDepth,
   setActiveDesignCamDiameter,
@@ -465,6 +466,25 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
     document.body.removeChild(link);
   };
 
+  /** Floor plan PDF with wall lengths, doors, windows, furniture and a title block. */
+  const handleDrawings = async () => {
+    const { designId } = parseDesignIdsFromPathname(window.location.pathname);
+    const objects = store.getState().data.objects;
+    const [designRes, orgRes] = await Promise.all([
+      designId ? commonService.get(API_ENDPOINT.GET_DESIGN_DETAILS(designId)).catch(() => null) : null,
+      commonService.get(API_ENDPOINT.GET_ORGANIZATION_DETAILS).catch(() => null),
+    ]);
+    const d = (designRes?.status === 200 ? designRes.data : {}) as Record<string, string>;
+    const o = (orgRes?.status === 200 ? orgRes.data : {}) as Record<string, string>;
+    const done = downloadFloorPlanPdf(objects, {
+      companyName: o.company_name || o.display_name,
+      customerName: d.customer_name || d.customer_company,
+      designName: d.design_name,
+      number: d.project_code || (designId ? `D-${designId.slice(0, 6).toUpperCase()}` : undefined),
+    });
+    if (!done) notify('Draw walls or add furniture first: the plan is empty.');
+  };
+
   const handleOpenCloseClick = () => {
     if (!design3D || !design3D.scene) return;
 
@@ -631,6 +651,13 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
       icon: assets.screenshot_svg,
       disabled: false,
       onClick: handleScreenshot,
+    },
+    {
+      option: 'drawings',
+      name: 'Drawings',
+      icon: assets.mesurment,
+      disabled: false,
+      onClick: handleDrawings,
     },
     {
       option: 'Open/Close',

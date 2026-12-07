@@ -1438,3 +1438,71 @@
   background: none;
   border: 0;
 }
+
+.openingBar {
+  position: fixed;
+  bottom: 92px; /* above the View / Display bar */
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 8px 10px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 14%);
+  transform: translateX(-50%);
+}
+
+.openingBarTitle {
+  padding: 0 8px 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.openingBarItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  min-width: 84px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1e293b;
+  cursor: pointer;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.openingBarItem svg {
+  width: 20px;
+  height: 20px;
+}
+
+.openingBarItem small {
+  font-size: 10px;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.openingBarItem:hover,
+.openingBarActive {
+  color: #fff;
+  background: var(--bv-primary);
+  border-color: var(--bv-primary);
+}
+
+.openingBarActive small,
+.openingBarItem:hover small {
+  color: #e2f5f3;
+}
+
+.openingBarHint {
+  padding: 0 8px;
+  font-size: 12px;
+  color: #475569;
+}

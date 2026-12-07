@@ -10,7 +10,10 @@ import { FEET_CHANGE, GRID_SIZE, REACTSVGPANZOOM_INITIAL_VALUE } from './constan
 import { Grids } from './grid';
 import { TwoDSidebar } from './TwoDSidebar';
 import { useWallDrawing } from './walls/useWallDrawing';
-import { Wall2D } from './walls/wall2D';
+import { Wall2D, type OpeningSize } from './walls/wall2D';
+import { LuDoorOpen, LuSquare } from 'react-icons/lu';
+import styles from '../panelDesign/panelDesign.module.css';
+import { STANDARD_OPENINGS } from '../sceneCreator/openings';
 import { findRoomsFromWalls, getFloorPolygon } from './walls/wallFloor';
 
 export default function PlannerGrid() {
@@ -31,6 +34,9 @@ export default function PlannerGrid() {
     finalizeWallByInput,
     resetDrawing,
   } = useWallDrawing(GRID_SIZE.WIDTH, GRID_SIZE.HEIGHT);
+
+  // Door or window picked from the bar, waiting to be placed on a wall.
+  const [placing, setPlacing] = useState<OpeningSize | null>(null);
 
   const [localInputFt, setLocalInputFt] = useState<string | null>(null);
   const [localInputMm, setLocalInputMm] = useState<string | null>(null);
@@ -370,8 +376,17 @@ export default function PlannerGrid() {
     };
   }, [resetDrawing, dispatch, isDrawingActive, wallPointMode]);
 
+  useEffect(() => {
+    if (!placing) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPlacing(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [placing]);
+
   const onViewerClick = (event: any) => {
-    if (isDrawingActive) {
+    if (placing) {
+      setPlacing(null);
+    } else if (isDrawingActive) {
       handleViewerClick(event);
     } else {
       // If clicking background, deselect
@@ -426,7 +441,12 @@ export default function PlannerGrid() {
             })}
 
             {walls.map((wall) => (
-              <Wall2D key={wall.id} wall={wall} />
+              <Wall2D
+                key={wall.id}
+                wall={wall}
+                placing={placing}
+                onPlaced={() => setPlacing(null)}
+              />
             ))}
 
             <defs>
@@ -458,6 +478,33 @@ export default function PlannerGrid() {
           </g>
         </svg>
       </ReactSVGPanZoom>
+
+      <div className={styles.openingBar} role="toolbar" aria-label="Doors and windows">
+        <span className={styles.openingBarTitle}>Doors and windows</span>
+        {STANDARD_OPENINGS.map((size) => {
+          const active = placing?.label === size.label;
+          return (
+            <button
+              key={size.label}
+              type="button"
+              className={`${styles.openingBarItem} ${active ? styles.openingBarActive : ''}`}
+              onClick={() => setPlacing(active ? null : size)}
+              aria-pressed={active}
+            >
+              {size.kind === 'door' ? (
+                <LuDoorOpen aria-hidden="true" />
+              ) : (
+                <LuSquare aria-hidden="true" />
+              )}
+              <span>{size.label.replace(/ \d+ × \d+$/, '')}</span>
+              <small>
+                {size.width} × {size.height}
+              </small>
+            </button>
+          );
+        })}
+        {placing && <span className={styles.openingBarHint}>Click a wall to place · Esc to cancel</span>}
+      </div>
 
       {isDrawingActive && (
         <TwoDSidebar

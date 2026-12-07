@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { LuX } from 'react-icons/lu';
+import { LuCamera, LuLightbulb, LuMoon, LuSun, LuX } from 'react-icons/lu';
 import * as THREE from 'three';
 import type { MeshObjectData } from '../sceneCreator/interface';
 import { store } from '../store';
@@ -22,6 +22,37 @@ export default function RenderView({ scene, camera, target, onClose }: Props) {
   const [allOpen, setAllOpen] = useState(false);
   const [hasMovers, setHasMovers] = useState(false);
   const toggleAllRef = useRef<(open: boolean) => void>(() => {});
+  const captureRef = useRef<((longSide: number) => Promise<Blob | null>) | null>(null);
+  const [saving, setSaving] = useState('');
+  const lightRef = useRef<((mode: 'day' | 'night', lampsOn: boolean) => void) | null>(null);
+  const [light, setLight] = useState<{ mode: 'day' | 'night'; lampsOn: boolean }>({
+    mode: 'day',
+    lampsOn: false,
+  });
+  const changeLight = (next: { mode: 'day' | 'night'; lampsOn: boolean }) => {
+    setLight(next);
+    lightRef.current?.(next.mode, next.lampsOn);
+  };
+
+  const savePhoto = async (label: string, longSide: number) => {
+    if (!captureRef.current || saving) return;
+    setSaving(label);
+    try {
+      const blob = await captureRef.current(longSide);
+      if (!blob) {
+        setProblem('Could not make the photo. Try HD instead.');
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `phinx-render-${label}-${new Date().toISOString().slice(0, 10)}.jpg`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } finally {
+      setSaving('');
+    }
+  };
 
   // Editor shortcuts (Delete, Ctrl+Z...) must not act on the design behind this view.
   useEffect(() => {
@@ -50,8 +81,12 @@ export default function RenderView({ scene, camera, target, onClose }: Props) {
     }
     setHasMovers(viewer.hasMovers);
     toggleAllRef.current = viewer.setAll;
+    captureRef.current = viewer.capture;
+    lightRef.current = viewer.setLight;
 
     return () => {
+      captureRef.current = null;
+      lightRef.current = null;
       viewer.dispose();
       built.dispose();
     };
@@ -75,6 +110,56 @@ export default function RenderView({ scene, camera, target, onClose }: Props) {
         >
           {allOpen ? 'Close all' : 'Open all'}
         </button>
+      )}
+      {!problem && (
+        <div className={styles.light} role="group" aria-label="Light">
+          {(
+            [
+              ['day', 'Day', LuSun],
+              ['night', 'Night', LuMoon],
+            ] as const
+          ).map(([mode, label, Icon]) => (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={light.mode === mode}
+              className={light.mode === mode ? styles.on : ''}
+              // At night the room needs its lamps, so they come on with it.
+              onClick={() => changeLight({ mode, lampsOn: mode === 'night' ? true : light.lampsOn })}
+            >
+              <Icon aria-hidden="true" /> {label}
+            </button>
+          ))}
+          <button
+            type="button"
+            aria-pressed={light.lampsOn}
+            className={light.lampsOn ? styles.on : ''}
+            onClick={() => changeLight({ ...light, lampsOn: !light.lampsOn })}
+          >
+            <LuLightbulb aria-hidden="true" /> Ceiling light
+          </button>
+        </div>
+      )}
+      {!problem && (
+        <div className={styles.photo} role="group" aria-label="Save photo">
+          <LuCamera aria-hidden="true" />
+          <span>Save photo</span>
+          {(
+            [
+              ['HD', 1920],
+              ['4K', 3840],
+            ] as const
+          ).map(([label, side]) => (
+            <button
+              key={label}
+              type="button"
+              disabled={!!saving}
+              onClick={() => savePhoto(label, side)}
+            >
+              {saving === label ? 'Saving…' : label}
+            </button>
+          ))}
+        </div>
       )}
       <button type="button" className={styles.close} onClick={onClose} autoFocus>
         <LuX aria-hidden="true" /> Close

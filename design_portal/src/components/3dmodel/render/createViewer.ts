@@ -77,7 +77,8 @@ export function createViewer(mount: HTMLElement, root: THREE.Object3D, start?: V
   view.environment = environment.texture;
   view.environmentIntensity = 0.65;
   // Evens out walls that face away from the daylight.
-  view.add(new THREE.HemisphereLight(0xffffff, 0xd8d2c8, 0.6));
+  const sky = new THREE.HemisphereLight(0xffffff, 0xd8d2c8, 0.6);
+  view.add(sky);
 
   const bounds = new THREE.Box3().setFromObject(root);
   const empty = bounds.isEmpty();
@@ -98,6 +99,50 @@ export function createViewer(mount: HTMLElement, root: THREE.Object3D, start?: V
   frame.near = 0.1;
   frame.far = radius * 5;
   view.add(sun, sun.target);
+
+  // Ceiling lights: a few warm lamps spread under the ceiling, each with a glowing disc.
+  const ceilingY = empty ? 2.6 : Math.max(bounds.max.y - 0.12, bounds.min.y + 0.5);
+  const floorSize = empty ? new THREE.Vector3(4, 0, 4) : bounds.getSize(new THREE.Vector3());
+  const across = Math.min(2, Math.max(1, Math.round(floorSize.x / 3)));
+  const deep = Math.min(2, Math.max(1, Math.round(floorSize.z / 3)));
+  const lampDisc = new THREE.CircleGeometry(0.09, 24).rotateX(Math.PI / 2);
+  const lampGlow = new THREE.MeshBasicMaterial({ color: 0xfff1d6, side: THREE.DoubleSide });
+  const lamps: THREE.PointLight[] = [];
+  const ceiling = new THREE.Group();
+  for (let i = 0; i < across; i++) {
+    for (let j = 0; j < deep; j++) {
+      const x = center.x + ((i + 0.5) / across - 0.5) * floorSize.x * 0.8;
+      const z = center.z + ((j + 0.5) / deep - 0.5) * floorSize.z * 0.8;
+      const lamp = new THREE.PointLight(0xffd9a8, 0, radius * 4, 2);
+      lamp.position.set(x, ceilingY - 0.05, z);
+      if (lamps.length === 0) {
+        // One lamp throws soft shadows; more would slow the view down.
+        lamp.castShadow = true;
+        lamp.shadow.mapSize.set(1024, 1024);
+        lamp.shadow.radius = 6;
+        lamp.shadow.bias = -0.0005;
+      }
+      lamps.push(lamp);
+      const disc = new THREE.Mesh(lampDisc, lampGlow);
+      disc.position.set(x, ceilingY, z);
+      ceiling.add(lamp, disc);
+    }
+  }
+  ceiling.visible = false;
+  view.add(ceiling);
+
+  /** Day: daylight from outside. Night: dark outside; the room is lit by its ceiling lamps. */
+  const applyLight = (mode: 'day' | 'night', lampsOn: boolean) => {
+    const day = mode === 'day';
+    view.background = new THREE.Color(day ? 0xe9e7e3 : 0x1b1e24);
+    view.environmentIntensity = day ? 0.65 : 0.12;
+    sky.intensity = day ? 0.6 : 0.08;
+    sky.color.set(day ? 0xffffff : 0x9fb3d9); // a little moonlight at night
+    sun.intensity = day ? 1.2 : 0;
+    sun.castShadow = day;
+    ceiling.visible = lampsOn;
+    lamps.forEach((lamp) => (lamp.intensity = lampsOn ? (day ? 2.5 : 6) / lamps.length ** 0.5 : 0));
+  };
 
   const eye = new THREE.PerspectiveCamera(start?.fov || 45, width / height, 0.05, 500);
   if (start) eye.position.copy(start.position);
@@ -214,6 +259,39 @@ export function createViewer(mount: HTMLElement, root: THREE.Object3D, start?: V
       movers.forEach((m) => (m.goal = open ? 1 : 0));
       request();
     },
+    setLight(mode: 'day' | 'night', lampsOn: boolean) {
+      applyLight(mode, lampsOn);
+      request();
+    },
+    /** The current view as a JPEG, `longSide` pixels on its longer edge (e.g. 1920 HD, 3840 4K). */
+    capture(longSide: number): Promise<Blob | null> {
+      const w0 = mount.clientWidth || 1;
+      const h0 = mount.clientHeight || 1;
+      const aspect = w0 / h0;
+      const limit = renderer.capabilities.maxTextureSize;
+      const side = Math.min(longSide, limit);
+      const w = aspect >= 1 ? side : Math.round(side * aspect);
+      const h = aspect >= 1 ? Math.round(side / aspect) : side;
+
+      cancelAnimationFrame(queued);
+      queued = 0;
+      renderer.setPixelRatio(1);
+      composer.setPixelRatio(1);
+      renderer.setSize(w, h, false); // the page layout stays as it is
+      composer.setSize(w, h);
+      composer.render();
+      // The picture is taken from the canvas right after this frame is drawn.
+      const done = new Promise<Blob | null>((resolve) =>
+        renderer.domElement.toBlob(resolve, 'image/jpeg', 0.93)
+      );
+
+      renderer.setPixelRatio(ratio);
+      composer.setPixelRatio(ratio);
+      renderer.setSize(w0, h0, false);
+      composer.setSize(w0, h0);
+      request();
+      return done;
+    },
     dispose() {
       window.clearTimeout(late);
       observer.disconnect();
@@ -225,6 +303,9 @@ export function createViewer(mount: HTMLElement, root: THREE.Object3D, start?: V
       environment.dispose();
       pmrem.dispose();
       sun.shadow.dispose();
+      lamps.forEach((lamp) => lamp.shadow.dispose());
+      lampDisc.dispose();
+      lampGlow.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       renderer.domElement.remove();

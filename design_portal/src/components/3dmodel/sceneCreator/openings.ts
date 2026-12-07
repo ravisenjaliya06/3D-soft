@@ -105,10 +105,15 @@ export function wallGeometry(u: WallUnits, openings: WallOpening[]) {
   return geometry;
 }
 
-const FRAME_MM = 50;
+const FRAME_MM = 60;
+const CASING_MM = 12; // how far the frame stands out of each wall face
 const paint = {
-  frame: new THREE.MeshStandardMaterial({ color: 0xf1eee7, roughness: 0.6 }),
-  leaf: new THREE.MeshStandardMaterial({ color: 0x9c6b43, roughness: 0.55 }),
+  frame: new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.5 }),
+  leaf: new THREE.MeshStandardMaterial({ color: 0x8a5a36, roughness: 0.5 }),
+  panel: new THREE.MeshStandardMaterial({ color: 0x744826, roughness: 0.55 }),
+  metal: new THREE.MeshStandardMaterial({ color: 0xc9ccd1, metalness: 0.9, roughness: 0.25 }),
+  sash: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }),
+  sill: new THREE.MeshStandardMaterial({ color: 0xd9d4c9, roughness: 0.45 }),
   glass: new THREE.MeshStandardMaterial({
     color: 0xbfe0ea,
     roughness: 0.05,
@@ -126,43 +131,101 @@ export const OPENING_PART = 'isOpeningPart';
  */
 export function openingParts(openings: WallOpening[], u: WallUnits) {
   const parts: THREE.Mesh[] = [];
-  const add = (
+  /** A box given by its edges: x/y in wall units, depth and z in millimetres. */
+  const box = (
     material: THREE.Material,
-    w: number,
-    h: number,
-    d: number,
-    x: number,
-    y: number,
+    xa: number,
+    xb: number,
+    ya: number,
+    yb: number,
+    depthMm: number,
+    zMm = 0,
     solid = true
   ) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-    mesh.position.set(x, y, 0);
+    if (xb <= xa || yb <= ya) return;
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(xb - xa, yb - ya, depthMm * u.kz),
+      material
+    );
+    mesh.position.set((xa + xb) / 2, (ya + yb) / 2, zMm * u.kz);
     mesh.castShadow = solid;
+    mesh.receiveShadow = solid;
     mesh.userData[OPENING_PART] = true;
     parts.push(mesh);
   };
+  const mx = (mm: number) => mm * u.kx;
+  const my = (mm: number) => mm * u.ky;
+  const wallMm = u.depth / u.kz;
+  const frameDepth = wallMm + 2 * CASING_MM;
+  const face = wallMm / 2; // wall face, mm from the wall centre
 
   openings.forEach((opening) => {
     const { x0, x1, y0, y1 } = openingRect(opening, u);
-    const w = x1 - x0;
-    const h = y1 - y0;
-    if (w <= 0 || h <= 0) return;
-    const cx = (x0 + x1) / 2;
-    const cy = (y0 + y1) / 2;
-    const fx = FRAME_MM * u.kx; // frame width across
-    const fy = FRAME_MM * u.ky; // frame width up
-    const frame = paint.frame;
+    if (x1 - x0 <= 2 * mx(FRAME_MM) || y1 - y0 <= 2 * my(FRAME_MM)) return;
+    const fx = mx(FRAME_MM);
+    const fy = my(FRAME_MM);
+    // Inside edge of the frame.
+    const ix0 = x0 + fx;
+    const ix1 = x1 - fx;
+    const iy1 = y1 - fy;
 
-    // Frame: both sides and the top (and the bottom of a window), flush with the wall.
-    add(frame, fx, h, u.depth, x0 + fx / 2, cy);
-    add(frame, fx, h, u.depth, x1 - fx / 2, cy);
-    add(frame, w - 2 * fx, fy, u.depth, cx, y1 - fy / 2);
-    if (opening.kind === 'window') {
-      add(frame, w - 2 * fx, fy, u.depth, cx, y0 + fy / 2);
-      add(paint.glass, w - 2 * fx, h - 2 * fy, 5 * u.kz, cx, cy, false);
-      add(frame, 30 * u.kx, h - 2 * fy, 15 * u.kz, cx, cy); // centre bar
+    // Frame: two sides and the head, standing a little out of both wall faces.
+    box(paint.frame, x0, ix0, y0, y1, frameDepth);
+    box(paint.frame, ix1, x1, y0, y1, frameDepth);
+    box(paint.frame, ix0, ix1, iy1, y1, frameDepth);
+
+    if (opening.kind === 'door') {
+      // Leaf with a small gap all round, two raised panels and a lever handle on both faces.
+      const gx = mx(3);
+      const lx0 = ix0 + gx;
+      const lx1 = ix1 - gx;
+      const ly0 = y0 + my(8);
+      const ly1 = iy1 - my(3);
+      const leafT = Math.min(38, wallMm * 0.6);
+      box(paint.leaf, lx0, lx1, ly0, ly1, leafT);
+
+      const leafWmm = (lx1 - lx0) / u.kx;
+      const leafHmm = (ly1 - ly0) / u.ky;
+      const side = mx(Math.max(90, leafWmm * 0.15));
+      const rail = ly0 + my(leafHmm * 0.45);
+      const panels: [number, number][] = [
+        [ly0 + my(160), rail - my(60)],
+        [rail + my(60), ly1 - my(140)],
+      ];
+      [-1, 1].forEach((s) => {
+        const z = s * (leafT / 2 + 3);
+        panels.forEach(([pa, pb]) => box(paint.panel, lx0 + side, lx1 - side, pa, pb, 6, z));
+
+        // Handle on the side away from the hinges, 1 m above the floor.
+        const hx = lx1 - mx(75);
+        const hy = y0 + my(1000);
+        box(paint.metal, hx - mx(20), hx + mx(20), hy - my(90), hy + my(90), 6, s * (leafT / 2 + 3));
+        box(paint.metal, hx - mx(130), hx + mx(10), hy + my(25), hy + my(45), 20, s * (leafT / 2 + 16));
+      });
     } else {
-      add(paint.leaf, w - 2 * fx, h - fy, Math.min(40 * u.kz, u.depth * 0.4), cx, cy - fy / 2);
+      const iy0 = y0 + fy;
+      box(paint.frame, ix0, ix1, y0, iy0, frameDepth);
+      // Stone sill on the outside face, a little wider than the opening.
+      box(paint.sill, x0 - mx(25), x1 + mx(25), y0 - my(30), y0, 50, face + 25);
+
+      // One sash, or two side by side on wide windows; each with its own frame and glass.
+      const count = (ix1 - ix0) / u.kx >= 900 ? 2 : 1;
+      const sashW = (ix1 - ix0) / count;
+      const sx = mx(45);
+      const sy = my(45);
+      for (let i = 0; i < count; i++) {
+        const a = ix0 + i * sashW;
+        const b = a + sashW;
+        box(paint.sash, a, a + sx, iy0, iy1, 40);
+        box(paint.sash, b - sx, b, iy0, iy1, 40);
+        box(paint.sash, a + sx, b - sx, iy0, iy0 + sy, 40);
+        box(paint.sash, a + sx, b - sx, iy1 - sy, iy1, 40);
+        box(paint.glass, a + sx, b - sx, iy0 + sy, iy1 - sy, 6, 0, false);
+        // Small handle on the inner face, at the meeting side.
+        const hx = count === 2 ? (i === 0 ? b - sx / 2 : a + sx / 2) : b - sx / 2;
+        const hy = (iy0 + iy1) / 2;
+        box(paint.metal, hx - mx(8), hx + mx(8), hy - my(60), hy + my(60), 14, -(20 + 7));
+      }
     }
   });
   return parts;

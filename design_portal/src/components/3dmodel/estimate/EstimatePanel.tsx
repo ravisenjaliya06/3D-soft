@@ -18,7 +18,20 @@ import { getThreeDViewOnly } from '../design/sceneSingleton';
 import { MeshObjectData } from '../sceneCreator/interface';
 import { RootState, store } from '../store';
 import { buildEstimate, cutListCsv, DEFAULT_SHEET } from '../utils/estimate';
-import { downloadQuotationPdf, quotationPdfBlob } from '../utils/quotationPdf';
+import {
+  downloadQuotationPdf,
+  QuotationCompany,
+  QuotationInfo,
+  quotationPdfBlob,
+} from '../utils/quotationPdf';
+import {
+  DEFAULT_QUOTE_OPTIONS,
+  DEFAULT_TERMS,
+  loadQuoteOptions,
+  priceQuote,
+  QuoteOptions,
+  saveQuoteOptions,
+} from '../utils/quoteOptions';
 import { gettingDesignID, gettingVersionID } from '../utils/routeIds';
 import { exportSceneForShare } from '../utils/shareScene';
 import styles from './EstimatePanel.module.css';
@@ -29,6 +42,26 @@ const money = new Intl.NumberFormat('en-IN', {
   currency: 'INR',
   maximumFractionDigits: 0,
 });
+
+/** The company logo as a data URL for the PDF (PNG / JPEG only); none if it cannot be read. */
+async function logoDataUrl(path?: string): Promise<string | undefined> {
+  if (!path) return undefined;
+  const url = /^https?:/.test(path)
+    ? path
+    : `${process.env.NEXT_PUBLIC_PUBLIC_API}/${path.replace(/^\/+/, '')}`;
+  try {
+    const blob = await (await fetch(url)).blob();
+    if (!/image\/(png|jpe?g)/.test(blob.type)) return undefined;
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = () => resolve(undefined);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return undefined;
+  }
+}
 
 /** Live sheet-based price estimate for the open design (bottom-left button). */
 export default function EstimatePanel() {
@@ -70,15 +103,45 @@ export default function EstimatePanel() {
   );
   const isEmpty = !!estimate && !estimate.sheetLines.length && !estimate.pieceLines.length;
 
+  // Margin, discount, GST and terms: remembered in this browser.
+  const [options, setOptions] = useState<QuoteOptions>(DEFAULT_QUOTE_OPTIONS);
+  const [showOptions, setShowOptions] = useState(false);
+  useEffect(() => setOptions(loadQuoteOptions()), []);
+  const changeOptions = (patch: Partial<QuoteOptions>) => {
+    const next = { ...options, ...patch };
+    setOptions(next);
+    saveQuoteOptions(next);
+  };
+  const quote = useMemo(() => (estimate ? priceQuote(estimate, options) : null), [estimate, options]);
+
   const [downloading, setDownloading] = useState(false);
-  const quotationInfo = async (designId: string) => {
-    // Customer / project details and the company name (read only).
-    const [designRes, userRes] = await Promise.all([
+  const quotationInfo = async (designId: string): Promise<QuotationInfo> => {
+    // Customer / project details and your company (Settings → Billing details), read only.
+    const [designRes, userRes, orgRes] = await Promise.all([
       commonService.get(API_ENDPOINT.GET_DESIGN_DETAILS(designId)).catch(() => null),
       commonService.get(API_ENDPOINT.GET_USER_DETAILS).catch(() => null),
+      commonService.get(API_ENDPOINT.GET_ORGANIZATION_DETAILS).catch(() => null),
     ]);
     const d = (designRes?.status === 200 ? designRes.data : {}) as Record<string, string>;
     const u = (userRes?.status === 200 ? userRes.data : {}) as Record<string, string>;
+    const o = (orgRes?.status === 200 ? orgRes.data : {}) as Record<string, string>;
+    const company: QuotationCompany = {
+      name: o.company_name || o.display_name,
+      address: o.company_address,
+      phone: o.company_phone,
+      email: o.company_email,
+      website: o.company_website,
+      gstin: o.company_gstin,
+      pan: o.company_pan,
+      logo: await logoDataUrl(o.logo),
+      bankName: o.bank_name,
+      accountName: o.account_name,
+      accountNumber: o.account_number,
+      accountType: o.account_type,
+      ifsc: o.ifsc_code,
+      branch: o.branch_name,
+      upi: o.upi_id,
+    };
 
     // Picture of the room as it is on screen now.
     let image: string | undefined;
@@ -89,6 +152,8 @@ export default function EstimatePanel() {
     }
 
     return {
+      company,
+      options,
       companyName: u.organization_display_name || u.selected_organization_name,
       designName: d.design_name,
       quoteNumber: d.project_code || `Q-${designId.slice(0, 8).toUpperCase()}`,
@@ -117,8 +182,8 @@ export default function EstimatePanel() {
         store.getState().data.objects as MeshObjectData[]
       ),
       pdf: quotationPdfBlob(estimate, info),
-      total: estimate.total,
-      company: info.companyName || '',
+      total: priceQuote(estimate, options).total,
+      company: info.company?.name || info.companyName || '',
     };
   };
 
@@ -175,7 +240,7 @@ export default function EstimatePanel() {
           <div className={styles.head}>
             <div>
               <span className={styles.eyebrow}>Live estimate</span>
-              <h3>{money.format(estimate.total)}</h3>
+              <h3>{money.format(quote?.total ?? estimate.total)}</h3>
               <p className={styles.sub}>
                 {estimate.totalSheets} sheet{estimate.totalSheets === 1 ? '' : 's'} · {sheet.width}×
                 {sheet.height} mm
@@ -296,20 +361,90 @@ export default function EstimatePanel() {
             )}
           </div>
 
-          {tab === 'price' && !isEmpty && (
+          {tab === 'price' && !isEmpty && quote && (
             <div className={styles.totals}>
               <div>
-                <span>Subtotal</span>
-                <span>{money.format(estimate.subtotal)}</span>
+                <span>Subtotal{options.margin > 0 ? ` (incl. ${options.margin}% margin)` : ''}</span>
+                <span>{money.format(quote.subtotal)}</span>
               </div>
-              <div>
-                <span>Tax</span>
-                <span>{money.format(estimate.tax)}</span>
-              </div>
+              {quote.discount > 0 && (
+                <div>
+                  <span>Discount ({quote.discountRate}%)</span>
+                  <span>− {money.format(quote.discount)}</span>
+                </div>
+              )}
+              {quote.gst > 0 && (
+                <div>
+                  <span>GST ({quote.gstRate}%)</span>
+                  <span>{money.format(quote.gst)}</span>
+                </div>
+              )}
               <div className={styles.grand}>
                 <span>Total</span>
-                <span>{money.format(estimate.total)}</span>
+                <span>{money.format(quote.total)}</span>
               </div>
+            </div>
+          )}
+
+          {tab === 'price' && !isEmpty && (
+            <div className={styles.quoteOptions}>
+              <button
+                type="button"
+                className={styles.optionsToggle}
+                aria-expanded={showOptions}
+                onClick={() => setShowOptions((v) => !v)}
+              >
+                Quotation options {showOptions ? '▴' : '▾'}
+              </button>
+              {showOptions && (
+                <>
+                  <div className={styles.optionGrid}>
+                    {(
+                      [
+                        ['margin', 'Margin %', 500],
+                        ['discount', 'Discount %', 100],
+                        ['gst', 'GST %', 28],
+                        ['validDays', 'Valid (days)', 365],
+                      ] as const
+                    ).map(([key, label, max]) => (
+                      <label key={key}>
+                        <span>{label}</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={max}
+                          step={key === 'validDays' ? 1 : 0.5}
+                          value={options[key]}
+                          onChange={(e) =>
+                            changeOptions({
+                              [key]: Math.min(Math.max(Number(e.target.value) || 0, 0), max),
+                            })
+                          }
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  <label className={styles.termsField}>
+                    <span>Terms (one per line)</span>
+                    <textarea
+                      rows={5}
+                      value={options.terms}
+                      onChange={(e) => changeOptions({ terms: e.target.value })}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className={styles.resetTerms}
+                    onClick={() => changeOptions({ terms: DEFAULT_TERMS })}
+                  >
+                    Reset terms
+                  </button>
+                  <p className={styles.optionsNote}>
+                    Company name, logo, address and bank details come from Settings → Billing
+                    details.
+                  </p>
+                </>
+              )}
             </div>
           )}
 

@@ -259,6 +259,77 @@
   font-size: 0.8rem;
 }
 
+.quoteOptions {
+  margin: 0.5rem 0.95rem 0;
+  font-family: var(--bv-font);
+}
+
+.optionsToggle {
+  width: 100%;
+  padding: 0.35rem 0;
+  font-family: inherit;
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: var(--bv-primary);
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.optionGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.4rem;
+}
+
+.optionGrid label,
+.termsField {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.52rem;
+  color: var(--bv-text-muted);
+}
+
+.optionGrid input,
+.termsField textarea {
+  width: 100%;
+  padding: 0.3rem 0.4rem;
+  font-family: inherit;
+  font-size: 0.6rem;
+  color: var(--bv-text);
+  background: var(--bv-surface);
+  border: 1px solid var(--bv-border-strong);
+  border-radius: 6px;
+}
+
+.termsField {
+  margin-top: 0.45rem;
+}
+
+.termsField textarea {
+  resize: vertical;
+}
+
+.resetTerms {
+  margin-top: 0.25rem;
+  padding: 0;
+  font-family: inherit;
+  font-size: 0.52rem;
+  color: var(--bv-text-muted);
+  text-decoration: underline;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.optionsNote {
+  margin: 0.3rem 0 0;
+  font-size: 0.5rem;
+  color: var(--bv-text-subtle);
+}
+
 .note {
   margin: 0;
   padding: 0.45rem 0.95rem 0.65rem;

@@ -1,10 +1,38 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Estimate } from './estimate';
+import {
+  DEFAULT_QUOTE_OPTIONS,
+  priceQuote,
+  QuoteOptions,
+  rupeesInWords,
+} from './quoteOptions';
+
+/** Your company, from Settings → Billing details (all optional). */
+export interface QuotationCompany {
+  name?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  website?: string;
+  gstin?: string;
+  pan?: string;
+  /** PNG or JPEG data URL. */
+  logo?: string;
+  bankName?: string;
+  accountName?: string;
+  accountNumber?: string;
+  accountType?: string;
+  ifsc?: string;
+  branch?: string;
+  upi?: string;
+}
 
 /** Customer / project details shown on the quotation (all optional). */
 export interface QuotationInfo {
   companyName?: string;
+  company?: QuotationCompany;
+  options?: QuoteOptions;
   designName?: string;
   quoteNumber?: string;
   projectType?: string;
@@ -29,6 +57,7 @@ const SOFT: [number, number, number] = [243, 248, 250];
 // The built-in PDF fonts have no ₹ sign, so amounts use "Rs.".
 const n = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2, minimumFractionDigits: 2 });
 const rs = (v: number) => `Rs. ${n.format(v || 0)}`;
+const fmtPct = (v: number) => `${Number(v.toFixed(2))}%`;
 
 const fileSafe = (s: string) =>
   s
@@ -36,41 +65,84 @@ const fileSafe = (s: string) =>
     .trim()
     .replace(/\s+/g, '-') || 'design';
 
-/** Builds the client quotation PDF and starts the download. */
+/** Builds the client quotation PDF. */
 function buildQuotation(estimate: Estimate, info: QuotationInfo) {
+  const options = info.options ?? DEFAULT_QUOTE_OPTIONS;
+  const quote = priceQuote(estimate, options);
+  const company = info.company ?? {};
+  const companyName = company.name || info.companyName || 'Phinx';
+
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
   const M = 40;
   const today = new Date();
-  const validTill = new Date(today.getTime() + 15 * 24 * 3600 * 1000);
+  const validTill = new Date(today.getTime() + (options.validDays || 15) * 24 * 3600 * 1000);
   const date = (d: Date) =>
     d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  /** Starts a new page when fewer than `need` points are left above the footer. */
+  const room = (y: number, need: number) => {
+    if (y + need <= H - 50) return y;
+    doc.addPage();
+    return 60;
+  };
 
-  /* ---------- header band ---------- */
+  /* ---------- header band: your company ---------- */
+  const bandH = 112;
   doc.setFillColor(...TEAL);
-  doc.rect(0, 0, W, 92, 'F');
+  doc.rect(0, 0, W, bandH, 'F');
   doc.setFillColor(...GREEN);
-  doc.rect(0, 92, W, 4, 'F');
+  doc.rect(0, bandH, W, 4, 'F');
 
+  let textX = M;
+  if (company.logo) {
+    try {
+      const props = doc.getImageProperties(company.logo);
+      const size = 56;
+      const scale = Math.min(size / props.width, size / props.height);
+      const lw = props.width * scale;
+      const lh = props.height * scale;
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(M, 26, size + 8, size + 8, 6, 6, 'F');
+      doc.addImage(company.logo, M + 4 + (size - lw) / 2, 30 + (size - lh) / 2, lw, lh);
+      textX = M + size + 20;
+    } catch {
+      /* logo could not be read: name only */
+    }
+  }
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(18);
-  doc.text(info.companyName || 'Phinx', M, 44);
+  doc.setFontSize(17);
+  doc.text(companyName, textX, 40);
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.text('Furniture & interior manufacturing', M, 60);
+  doc.setFontSize(8.5);
+  const companyLines = [
+    company.address,
+    [company.phone, company.email].filter(Boolean).join('  ·  '),
+    [company.gstin && `GSTIN: ${company.gstin}`, company.pan && `PAN: ${company.pan}`]
+      .filter(Boolean)
+      .join('  ·  '),
+    company.website,
+  ].filter((l): l is string => !!l && !!l.trim());
+  let cy = 55;
+  companyLines.forEach((l) => {
+    const wrapped = (doc.splitTextToSize(l, W / 2 - (textX - M) - 10) as string[]).slice(0, 2);
+    doc.text(wrapped, textX, cy);
+    cy += wrapped.length * 11;
+  });
+  if (!companyLines.length) doc.text('Furniture & interior manufacturing', textX, 56);
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(22);
   doc.text('QUOTATION', W - M, 44, { align: 'right' });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
-  doc.text(`No. ${info.quoteNumber || '-'}`, W - M, 60, { align: 'right' });
-  doc.text(`Date ${date(today)}  ·  Valid till ${date(validTill)}`, W - M, 74, { align: 'right' });
+  doc.text(`No. ${info.quoteNumber || '-'}`, W - M, 62, { align: 'right' });
+  doc.text(`Date: ${date(today)}`, W - M, 76, { align: 'right' });
+  doc.text(`Valid till: ${date(validTill)}`, W - M, 90, { align: 'right' });
 
   /* ---------- bill to / project ---------- */
-  let y = 124;
+  let y = bandH + 32;
   const colW = (W - M * 2 - 20) / 2;
   const block = (x: number, title: string, lines: (string | undefined)[]) => {
     doc.setFont('helvetica', 'bold');
@@ -127,7 +199,7 @@ function buildQuotation(estimate: Estimate, info: QuotationInfo) {
   /* ---------- items ---------- */
   const rows: (string | number)[][] = [];
   let i = 1;
-  estimate.sheetLines.forEach((l) => {
+  quote.sheetLines.forEach((l) => {
     rows.push([
       i++,
       `${l.name}${l.thickness ? ` (${l.thickness} mm)` : ''}\n${l.parts} parts · ${l.areaM2.toFixed(2)} m² cut area`,
@@ -136,7 +208,7 @@ function buildQuotation(estimate: Estimate, info: QuotationInfo) {
       l.rate ? rs(l.amount) : '-',
     ]);
   });
-  estimate.pieceLines.forEach((l) => {
+  quote.pieceLines.forEach((l) => {
     rows.push([
       i++,
       `${l.name}\n${l.type}`,
@@ -148,7 +220,7 @@ function buildQuotation(estimate: Estimate, info: QuotationInfo) {
 
   autoTable(doc, {
     startY: y,
-    margin: { left: M, right: M },
+    margin: { left: M, right: M, bottom: 50 },
     head: [['#', 'Item', 'Qty', 'Rate', 'Amount']],
     body: rows.length ? rows : [['', 'No items in the design yet', '', '', '']],
     theme: 'plain',
@@ -175,50 +247,107 @@ function buildQuotation(estimate: Estimate, info: QuotationInfo) {
   });
 
   /* ---------- totals ---------- */
-  y = ((doc as any).lastAutoTable?.finalY ?? y) + 16;
-  if (y > H - 170) {
-    doc.addPage();
-    y = 60;
-  }
-  const tx = W - M - 220;
-  const line = (label: string, value: string, bold = false) => {
-    doc.setFont('helvetica', bold ? 'bold' : 'normal');
-    doc.setFontSize(bold ? 11 : 9.5);
-    doc.setTextColor(...(bold ? INK : MUTED));
+  y = room(((doc as any).lastAutoTable?.finalY ?? y) + 18, 190);
+  const tw = 240;
+  const tx = W - M - tw;
+  const line = (label: string, value: string) => {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.5);
+    doc.setTextColor(...MUTED);
     doc.text(label, tx + 12, y);
     doc.text(value, W - M - 12, y, { align: 'right' });
-    y += bold ? 0 : 18;
+    y += 18;
   };
-  line('Subtotal', rs(estimate.subtotal));
-  line('Tax', rs(estimate.tax));
+  line('Subtotal', rs(quote.subtotal));
+  if (quote.discount > 0) {
+    line(`Discount (${fmtPct(quote.discountRate)})`, `- ${rs(quote.discount)}`);
+    line('Taxable value', rs(quote.taxable));
+  }
+  if (quote.gst > 0) {
+    const half = quote.gstRate / 2;
+    line(`CGST (${fmtPct(half)})`, rs(quote.gst / 2));
+    line(`SGST (${fmtPct(half)})`, rs(quote.gst / 2));
+  }
   doc.setFillColor(...TEAL);
-  doc.roundedRect(tx, y - 6, 220, 30, 6, 6, 'F');
+  doc.roundedRect(tx, y - 6, tw, 30, 6, 6, 'F');
   y += 13;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
   doc.setTextColor(255, 255, 255);
   doc.text('Total', tx + 12, y);
-  doc.text(rs(estimate.total), W - M - 12, y, { align: 'right' });
-  y += 34;
+  doc.text(rs(quote.total), W - M - 12, y, { align: 'right' });
+  y += 28;
+  doc.setFont('helvetica', 'italic');
+  doc.setFontSize(8.5);
+  doc.setTextColor(...INK);
+  const words = doc.splitTextToSize(rupeesInWords(quote.total), W - M * 2) as string[];
+  doc.text(words, W - M, y, { align: 'right' });
+  y += words.length * 12 + 14;
 
-  /* ---------- notes ---------- */
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  doc.setTextColor(...MUTED);
-  doc.text('NOTES', M, y);
+  /* ---------- bank details ---------- */
+  const bank = [
+    company.bankName && ['Bank', company.bankName],
+    company.accountName && ['Account name', company.accountName],
+    company.accountNumber && [
+      'Account no.',
+      `${company.accountNumber}${company.accountType ? ` (${company.accountType})` : ''}`,
+    ],
+    company.ifsc && ['IFSC', company.ifsc],
+    company.branch && ['Branch', company.branch],
+    company.upi && ['UPI', company.upi],
+  ].filter((r): r is string[] => !!r);
+  const heading = (title: string) => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(...MUTED);
+    doc.text(title, M, y);
+    y += 14;
+  };
+  if (bank.length) {
+    y = room(y, 20 + bank.length * 12);
+    heading('PAYMENT DETAILS');
+    doc.setFontSize(8.5);
+    bank.forEach(([label, value]) => {
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(...MUTED);
+      doc.text(label, M, y);
+      doc.setTextColor(...INK);
+      doc.text(value, M + 80, y);
+      y += 12;
+    });
+    y += 10;
+  }
+
+  /* ---------- terms ---------- */
+  const terms = [
+    `Board quantity is estimated in full sheets of ${info.sheet.width} x ${info.sheet.height} mm; the final count is confirmed after nesting.`,
+    ...options.terms.split('\n').map((t) => t.trim()).filter(Boolean),
+    `This quotation is valid until ${date(validTill)}.`,
+  ];
+  y = room(y, 40);
+  heading('TERMS & CONDITIONS');
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
-  const notes = [
-    `Board quantity is estimated in full sheets of ${info.sheet.width} x ${info.sheet.height} mm; the final count is confirmed after nesting.`,
-    `This quotation is valid until ${date(validTill)}.`,
-    'Delivery, installation and transport are not included unless listed above.',
-  ];
-  let ny = y + 14;
-  notes.forEach((t) => {
-    const wrapped = doc.splitTextToSize(`•  ${t}`, W - M * 2) as string[];
-    doc.text(wrapped, M, ny);
-    ny += wrapped.length * 12;
+  doc.setTextColor(...MUTED);
+  terms.forEach((t, k) => {
+    const wrapped = doc.splitTextToSize(`${k + 1}.  ${t}`, W - M * 2) as string[];
+    y = room(y, wrapped.length * 12);
+    doc.text(wrapped, M, y);
+    y += wrapped.length * 12;
   });
+
+  /* ---------- signature ---------- */
+  y = room(y + 30, 60);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(...INK);
+  doc.text(`For ${companyName}`, W - M, y, { align: 'right' });
+  doc.setDrawColor(...LINE);
+  doc.line(W - M - 160, y + 36, W - M, y + 36);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(...MUTED);
+  doc.text('Authorised signatory', W - M, y + 48, { align: 'right' });
 
   /* ---------- footer on every page ---------- */
   const pages = doc.getNumberOfPages();
@@ -229,7 +358,7 @@ function buildQuotation(estimate: Estimate, info: QuotationInfo) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(...MUTED);
-    doc.text(`${info.companyName || 'Phinx'}  ·  Quotation ${info.quoteNumber || ''}`, M, H - 20);
+    doc.text(`${companyName}  ·  Quotation ${info.quoteNumber || ''}`, M, H - 20);
     doc.text(`Page ${p} of ${pages}`, W - M, H - 20, { align: 'right' });
   }
 

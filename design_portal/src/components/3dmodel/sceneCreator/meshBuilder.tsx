@@ -20,6 +20,7 @@ import {
   PART_TYPES,
   TEXTURE_GRAIN,
 } from './interface';
+import { syncFrontShadow } from './frontShadow';
 import { OPENING_PART, openingParts, wallGeometry, wallUnits } from './openings';
 import { BandingTool } from './tools/bandingTool';
 import { GroovingTool } from './tools/groovingTool';
@@ -980,6 +981,7 @@ export class MeshBuilder {
     this.geometryPromise = this._getGeometry().then(async (geometry) => {
       mesh.geometry = geometry;
       this._syncOpeningParts(mesh);
+      syncFrontShadow(mesh, this.meshData);
       await this._handleMaterial();
       this._createGrooving();
       updateEdges(mesh, geometry, {
@@ -1293,6 +1295,7 @@ export class MeshBuilder {
       const geometry = await this._getGeometry();
       mesh.geometry = geometry;
       this._syncOpeningParts(mesh);
+      syncFrontShadow(mesh, this.meshData);
       updateEdges(mesh, geometry, {
         panelHoles: this.meshData.panelDesign?.holes,
         curveControls: this.meshData.panelDesign?.curveControls,
