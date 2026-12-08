@@ -8,6 +8,7 @@ import { ConfirmDeletePopup, CreateCompanyPopup } from './components/CreateCompa
 import { MaterialSidebar } from './components/MaterialSidebar';
 import { MaterialTable } from './components/MaterialTable';
 import { MaterialToolbar } from './components/MaterialToolbar';
+import { PriceImport } from './components/PriceImport';
 import { CATEGORY_TABS } from './constants';
 import { useMaterialData } from './hooks/useMaterialData';
 import { useMaterialState } from './hooks/useMaterialState';
@@ -219,6 +220,14 @@ const Material: React.FC = () => {
               <MaterialToolbar
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
+                actionButton={
+                  <PriceImport
+                    onApplied={() => {
+                      if (selectedSubItem) fetchCompanyMaterials(selectedSubItem);
+                      else if (selectedType) fetchMaterialsByType(selectedType);
+                    }}
+                  />
+                }
                 selectedType={selectedType}
                 selectedName={
                   selectedSubItem

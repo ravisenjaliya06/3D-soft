@@ -1,4 +1,5 @@
-import { MeshObjectData, OBJECT_TYPES } from '../sceneCreator/interface';
+import { channelLength, hingeCount, hingedEdge } from '../sceneCreator/hardwareRules';
+import { MeshObjectData, OBJECT_TYPES, PART_TYPES } from '../sceneCreator/interface';
 
 /**
  * Quick price estimate for the design, counted in full sheets.
@@ -104,6 +105,31 @@ const partLabel = (name?: string) => {
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
 
+/** Depth of a drawer's box (mm), read from its side plank; the drawer's own depth if none. */
+function drawerBoxDepth(drawer: MeshObjectData, byParent: Map<string, MeshObjectData[]>) {
+  const side = (byParent.get(drawer.id) ?? []).find(
+    (c) => c.name === 'DRAWER_LEFT_PLANK' || c.name === 'DRAWER_RIGHT_PLANK'
+  );
+  return num(side?.dimensions?.depth ?? drawer.dimensions?.depth);
+}
+
+/** How many pieces of a hardware item one part needs (hardware rules). */
+function hardwareQty(
+  obj: MeshObjectData,
+  type: string,
+  byParent: Map<string, MeshObjectData[]>
+): number {
+  if (type === 'Hinge') {
+    // A double door's frame only holds its two leaves; each leaf has its own hinges.
+    if (obj.type === PART_TYPES.DOUBLE_DOOR) return 0;
+    if (obj.type === PART_TYPES.DOOR) return hingeCount(hingedEdge(obj.dimensions, obj.openDirection));
+    return 1;
+  }
+  if (type === 'Pull') return obj.handleMode === 'handleless' ? 0 : 1;
+  if (type === 'Drawer Guide') return byParent.has(obj.id) || obj.type === PART_TYPES.DRAWER ? 1 : 0;
+  return 1;
+}
+
 /** Cut list as CSV text (opens in Excel). */
 export function cutListCsv(cutList: CutGroup[]) {
   const q = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
@@ -126,6 +152,10 @@ export function buildEstimate(
   const sheetGroups = new Map<string, SheetLine & { rawArea: number; waste: number }>();
   const pieceGroups = new Map<string, PieceLine>();
   const cutGroups = new Map<string, CutGroup & { byPart: Map<string, CutPart> }>();
+  const byParent = new Map<string, MeshObjectData[]>();
+  objects.forEach((o) => {
+    if (o.parent) byParent.set(o.parent, [...(byParent.get(o.parent) ?? []), o]);
+  });
 
   for (const obj of objects) {
     const type = (obj.type || '').toLowerCase();
@@ -133,7 +163,8 @@ export function buildEstimate(
 
     const materials = obj.material || [];
     const board = materials.find((m) => SHEET_TYPES.includes(m?.type));
-    const piece = materials.find((m) => PIECE_TYPES.includes(m?.type));
+    // A door is a board AND carries its hinges and handle: both are counted.
+    const pieces = materials.filter((m) => PIECE_TYPES.includes(m?.type));
 
     if (board) {
       const props = board.properties as Record<string, unknown> | undefined;
@@ -181,19 +212,26 @@ export function buildEstimate(
       part.qty += 1;
       cut.byPart.set(partKey, part);
       cutGroups.set(key, cut);
-    } else if (piece) {
+    }
+
+    for (const piece of pieces) {
+      const qty = hardwareQty(obj, piece.type, byParent);
+      if (qty <= 0) continue;
       const props = piece.properties as Record<string, unknown> | undefined;
-      const key = `${piece.type}|${piece.name}`;
+      // Channels are bought by length, so each length is its own line.
+      const length =
+        piece.type === 'Drawer Guide' ? channelLength(drawerBoxDepth(obj, byParent)) : 0;
+      const key = `${piece.type}|${piece.name}|${length}`;
       const g = pieceGroups.get(key) || {
         materialId: key,
-        name: piece.name,
+        name: length ? `${piece.name} · ${length} mm` : piece.name,
         type: piece.type,
         qty: 0,
         rate: priceOf(props),
         amount: 0,
         taxRate: prop(props, 'defaultTaxRate', 'default_tax_rate'),
       };
-      g.qty += 1;
+      g.qty += qty;
       pieceGroups.set(key, g);
     }
   }

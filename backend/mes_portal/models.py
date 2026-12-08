@@ -2,6 +2,7 @@
 import uuid
 
 # Django imports
+from django.conf import settings
 from django.db import models
 
 # App imports
@@ -56,3 +57,63 @@ class WorkOrder(models.Model):
 
     def __str__(self: "WorkOrder") -> str:
         return f"{self.name}"
+
+
+class ProductionStage(models.TextChoices):
+    """Shop-floor stages a panel goes through, in order."""
+
+    CUTTING = "Cutting"
+    EDGE_BANDING = "Edge banding"
+    CNC = "CNC"
+    PACKING = "Packing"
+    DISPATCH = "Dispatch"
+
+
+class ProductionTrack(models.Model):
+    """
+    Production tracking for one design.
+    parts: the board parts printed on the panel labels
+           ([{"no", "name", "cabinet", "size", "material"}]), saved when labels are made.
+    Dispatch details: vehicle, driver, when it left, when it was delivered and who received it.
+    """
+
+    id = models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True)
+    design = models.OneToOneField(
+        Design, on_delete=models.CASCADE, related_name="production_track"
+    )
+    project_number = models.CharField(max_length=50, blank=True, default="")
+    parts = models.JSONField(default=list, blank=True)
+    vehicle_no = models.CharField(max_length=30, blank=True, default="")
+    driver_name = models.CharField(max_length=100, blank=True, default="")
+    driver_phone = models.CharField(max_length=20, blank=True, default="")
+    dispatched_at = models.DateTimeField(null=True, blank=True)
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    received_by = models.CharField(max_length=100, blank=True, default="")
+    note = models.TextField(blank=True, default="")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self: "ProductionTrack") -> str:
+        return f"Production of {self.design_id}"
+
+
+class PartScan(models.Model):
+    """One part reaching one stage (a QR scan or a tick on the screen)."""
+
+    id = models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True)
+    track = models.ForeignKey(
+        ProductionTrack, on_delete=models.CASCADE, related_name="scans"
+    )
+    part_no = models.CharField(max_length=20)
+    stage = models.CharField(max_length=20, choices=ProductionStage.choices)
+    box_no = models.PositiveIntegerField(null=True, blank=True)
+    scanned_at = models.DateTimeField(auto_now_add=True)
+    scanned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
+    )
+
+    class Meta:
+        unique_together = ("track", "part_no", "stage")
+        ordering = ["-scanned_at"]
+
+    def __str__(self: "PartScan") -> str:
+        return f"{self.part_no} {self.stage}"

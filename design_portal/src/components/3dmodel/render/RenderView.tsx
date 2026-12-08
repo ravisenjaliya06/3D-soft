@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { LuCamera, LuLightbulb, LuMoon, LuSun, LuX } from 'react-icons/lu';
+import { LuCamera, LuLightbulb, LuMoon, LuPanelTop, LuSparkles, LuSun, LuX } from 'react-icons/lu';
+import type { CeilingMode } from './falseCeiling';
 import * as THREE from 'three';
 import type { MeshObjectData } from '../sceneCreator/interface';
 import { store } from '../store';
@@ -32,6 +33,13 @@ export default function RenderView({ scene, camera, target, onClose }: Props) {
   const changeLight = (next: { mode: 'day' | 'night'; lampsOn: boolean }) => {
     setLight(next);
     lightRef.current?.(next.mode, next.lampsOn);
+  };
+  const ceilingRef = useRef<((mode: CeilingMode, cove: boolean) => void) | null>(null);
+  const [hasCeiling, setHasCeiling] = useState(false);
+  const [ceiling, setCeiling] = useState<{ mode: CeilingMode; cove: boolean }>({ mode: 'off', cove: true });
+  const changeCeiling = (next: { mode: CeilingMode; cove: boolean }) => {
+    setCeiling(next);
+    ceilingRef.current?.(next.mode, next.cove);
   };
 
   const savePhoto = async (label: string, longSide: number) => {
@@ -83,10 +91,13 @@ export default function RenderView({ scene, camera, target, onClose }: Props) {
     toggleAllRef.current = viewer.setAll;
     captureRef.current = viewer.capture;
     lightRef.current = viewer.setLight;
+    ceilingRef.current = viewer.setCeiling;
+    setHasCeiling(viewer.hasCeiling);
 
     return () => {
       captureRef.current = null;
       lightRef.current = null;
+      ceilingRef.current = null;
       viewer.dispose();
       built.dispose();
     };
@@ -138,6 +149,38 @@ export default function RenderView({ scene, camera, target, onClose }: Props) {
           >
             <LuLightbulb aria-hidden="true" /> Ceiling light
           </button>
+          {hasCeiling && (
+            <>
+              <span className={styles.divider} aria-hidden="true" />
+              {(
+                [
+                  ['off', 'No ceiling'],
+                  ['plain', 'Ceiling'],
+                  ['false', 'False ceiling'],
+                ] as const
+              ).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={ceiling.mode === mode}
+                  className={ceiling.mode === mode ? styles.on : ''}
+                  onClick={() => changeCeiling({ ...ceiling, mode })}
+                >
+                  {mode === 'false' && <LuPanelTop aria-hidden="true" />} {label}
+                </button>
+              ))}
+              {ceiling.mode === 'false' && (
+                <button
+                  type="button"
+                  aria-pressed={ceiling.cove}
+                  className={ceiling.cove ? styles.on : ''}
+                  onClick={() => changeCeiling({ ...ceiling, cove: !ceiling.cove })}
+                >
+                  <LuSparkles aria-hidden="true" /> Cove light
+                </button>
+              )}
+            </>
+          )}
         </div>
       )}
       {!problem && (

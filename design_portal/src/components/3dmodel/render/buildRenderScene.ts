@@ -87,6 +87,8 @@ export function buildRenderScene(
       const copy = new THREE.Mesh(mesh.geometry, Array.isArray(mesh.material) ? copies : copies[0]);
       copy.matrixAutoUpdate = false;
       copy.matrix.copy(mesh.matrixWorld);
+      // Rooms' floors: the Render View builds the ceiling from their outline.
+      if (node.userData?.type === 'floor') copy.userData.floor = true;
       if (owner) {
         let group = wallGroups.get(owner);
         if (!group) {

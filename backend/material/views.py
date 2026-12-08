@@ -91,6 +91,126 @@ class MaterialViewSet(viewsets.ModelViewSet):
             serializer.save(organization=organization)
 
 
+def _price_key(value: object) -> str:
+    """Name used to match a price-list row to a material: lower case, single spaces."""
+    return " ".join(str(value or "").lower().replace("_", " ").split())
+
+
+def _price_number(value: object) -> Optional[float]:
+    """A price cell as a number; None when empty or not a number (₹ and commas allowed)."""
+    if value is None:
+        return None
+    text = str(value).replace(",", "").replace("₹", "").replace("Rs.", "").strip()
+    if not text:
+        return None
+    try:
+        number = float(text)
+    except ValueError:
+        return None
+    return number if number >= 0 else None
+
+
+PRICE_FIELDS = ("sell_price", "default_cost", "default_tax_rate")
+
+
+class MaterialPriceImportViewSet(viewsets.ViewSet):
+    """
+    Price list import (supplier Excel / CSV, read in the browser).
+    POST {"rows": [{"name", "company"?, "sell_price"?, "default_cost"?, "default_tax_rate"?}],
+          "apply": bool}
+    Rows are matched to the organization's materials by name (and company when given).
+    With apply false nothing is saved: the answer only shows what would change.
+    """
+
+    permission_classes = [MaterialEditor]
+
+    def create(self: "MaterialPriceImportViewSet", request: Request) -> Response:
+        rows = request.data.get("rows")
+        if not isinstance(rows, list) or not rows:
+            return Response({"error": "No rows to import."}, status=HTTP_400_BAD_REQUEST)
+        if len(rows) > 5000:
+            return Response(
+                {"error": "At most 5000 rows at a time."}, status=HTTP_400_BAD_REQUEST
+            )
+        apply = bool(request.data.get("apply"))
+
+        materials = (
+            Material.objects.filter(
+                organization=request.user.selected_organization,
+                is_deleted=False,
+                is_catalog=False,
+            )
+            .select_related("company")
+            .prefetch_related("properties")
+        )
+        by_name: dict = {}
+        for material in materials:
+            by_name.setdefault(_price_key(material.name), []).append(material)
+
+        updated, unchanged, not_found, ambiguous = [], [], [], []
+        for index, row in enumerate(rows):
+            if not isinstance(row, dict):
+                continue
+            name = str(row.get("name") or "").strip()
+            if not name:
+                continue
+            candidates = by_name.get(_price_key(name), [])
+            company = _price_key(row.get("company"))
+            if company and len(candidates) > 1:
+                same = [
+                    m for m in candidates if m.company and _price_key(m.company.name) == company
+                ]
+                candidates = same or candidates
+            line = {"row": index + 1, "name": name}
+            if not candidates:
+                not_found.append(line)
+                continue
+            if len(candidates) > 1:
+                ambiguous.append({**line, "count": len(candidates)})
+                continue
+
+            material = candidates[0]
+            props = material.properties.all()
+            prop = props[0] if len(props) else None
+            if prop is None:
+                not_found.append({**line, "reason": "no properties"})
+                continue
+
+            changes = {}
+            for field in PRICE_FIELDS:
+                value = _price_number(row.get(field))
+                if value is not None and abs((getattr(prop, field) or 0) - value) > 1e-6:
+                    changes[field] = {"from": getattr(prop, field) or 0, "to": value}
+            line.update(
+                {
+                    "id": str(material.id),
+                    "material": material.name,
+                    "type": material.type,
+                    "company": material.company.name if material.company else "",
+                    "changes": changes,
+                }
+            )
+            if not changes:
+                unchanged.append(line)
+                continue
+            if apply:
+                for field, change in changes.items():
+                    setattr(prop, field, change["to"])
+                prop.save(update_fields=list(changes.keys()))
+            updated.append(line)
+
+        return Response(
+            {
+                "applied": apply,
+                "updated": updated,
+                "unchanged": unchanged,
+                "not_found": not_found,
+                "ambiguous": ambiguous,
+            },
+            status=HTTP_200_OK,
+        )
+
+
 class CatalogPartMaterialViewSet(viewsets.ViewSet):
     permission_classes = [MaterialEditor]
 

@@ -27,7 +27,7 @@ import { ObjectsSaver } from '../sceneCreator/tools/objectSaver';
 import { CabinetMotionController } from '../sceneCreator/tools/openCloseTool';
 import { deleteObject } from '../sceneCreator/utils';
 import { RootState, store } from '../store';
-import { downloadFloorPlanPdf } from '../utils/drawingsPdf';
+import { downloadDrawingsPdf } from '../utils/drawingsPdf';
 import {
   setActiveDesignCamDepth,
   setActiveDesignCamDiameter,
@@ -466,7 +466,7 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
     document.body.removeChild(link);
   };
 
-  /** Floor plan PDF with wall lengths, doors, windows, furniture and a title block. */
+  /** Floor plan and wall elevations PDF, with dimensions and a title block. */
   const handleDrawings = async () => {
     const { designId } = parseDesignIdsFromPathname(window.location.pathname);
     const objects = store.getState().data.objects;
@@ -476,7 +476,7 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
     ]);
     const d = (designRes?.status === 200 ? designRes.data : {}) as Record<string, string>;
     const o = (orgRes?.status === 200 ? orgRes.data : {}) as Record<string, string>;
-    const done = downloadFloorPlanPdf(objects, {
+    const done = downloadDrawingsPdf(objects, {
       companyName: o.company_name || o.display_name,
       customerName: d.customer_name || d.customer_company,
       designName: d.design_name,

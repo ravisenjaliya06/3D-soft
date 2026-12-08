@@ -392,6 +392,11 @@
 
 .actionCell {
   text-align: right;
+  white-space: nowrap;
+}
+
+.actionCell > button + button {
+  margin-left: 8px;
 }
 
 .status {

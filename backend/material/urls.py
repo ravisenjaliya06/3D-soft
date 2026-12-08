@@ -6,6 +6,7 @@ from .views import (
     CatalogPartMaterialViewSet,
     CompanyViewSet,
     FinishesLibraryListAPIView,
+    MaterialPriceImportViewSet,
     MaterialViewSet,
 )
 
@@ -21,6 +22,11 @@ urlpatterns = [
             {"get": "retrieve", "put": "update", "delete": "destroy"}
         ),
         name="company-details",
+    ),
+    path(
+        "prices/import/",
+        MaterialPriceImportViewSet.as_view({"post": "create"}),
+        name="material-price-import",
     ),
     path(
         "finishes/",

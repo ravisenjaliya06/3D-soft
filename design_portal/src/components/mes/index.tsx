@@ -20,12 +20,15 @@ import {
   LuLayoutGrid,
   LuPackageOpen,
   LuPenLine,
+  LuScanLine,
   LuScissors,
   LuSofa,
   LuTrash2,
   LuTriangleAlert,
 } from 'react-icons/lu';
 import { Design } from './interface';
+import { ProductionTracker } from './production/ProductionTracker';
+import { progressText, TrackSummary } from './production/types';
 
 interface NestingSheet {
   id: string;
@@ -60,10 +63,21 @@ const Mes = () => {
   const [loading, setLoading] = useState(false);
   const showLoading = useMinimumVisible(loading);
   const [error, setError] = useState<string | null>(null);
+  const [tracks, setTracks] = useState<Record<string, TrackSummary>>({});
+  const [tracking, setTracking] = useState<Design | null>(null);
+
+  const fetchTracks = () =>
+    commonService
+      .get(API_ENDPOINT.PRODUCTION_LIST)
+      .then((res: { data: TrackSummary[] }) =>
+        setTracks(Object.fromEntries((res.data ?? []).map((t) => [t.design, t])))
+      )
+      .catch(() => undefined);
 
   // Fetch designs on component mount
   useEffect(() => {
     fetchDesigns();
+    fetchTracks();
   }, []);
 
   const fetchDesigns = async () => {
@@ -314,6 +328,7 @@ const Mes = () => {
                             <th>#</th>
                             <th>Design</th>
                             <th>Status</th>
+                            <th>Production</th>
                             <th>Created</th>
                             <th>Last updated</th>
                             <th aria-label="Action" />
@@ -322,7 +337,7 @@ const Mes = () => {
                         <tbody>
                           {designs.length === 0 ? (
                             <tr>
-                              <td colSpan={6} className={styles.noData}>
+                              <td colSpan={7} className={styles.noData}>
                                 <span className={styles.emptyIcon}>
                                   <LuPackageOpen aria-hidden="true" />
                                 </span>
@@ -358,12 +373,22 @@ const Mes = () => {
                                     </span>
                                   </td>
                                   <td className={styles.dateCell}>
+                                    {progressText(tracks[design.id]) || '–'}
+                                  </td>
+                                  <td className={styles.dateCell}>
                                     {formatDate(design.created_at)}
                                   </td>
                                   <td className={styles.dateCell}>
                                     {formatDate(design.updated_at)}
                                   </td>
                                   <td className={styles.actionCell}>
+                                    <button
+                                      className={styles.viewButton}
+                                      onClick={() => setTracking(design)}
+                                    >
+                                      <LuScanLine aria-hidden="true" />
+                                      Track
+                                    </button>
                                     <button
                                       className={styles.viewButton}
                                       onClick={() => handleDesignClick(design)}
@@ -390,6 +415,17 @@ const Mes = () => {
           </div>
         </div>
       </div>
+
+      {tracking && (
+        <ProductionTracker
+          designId={tracking.id}
+          designName={tracking.design_name}
+          onClose={() => {
+            setTracking(null);
+            fetchTracks();
+          }}
+        />
+      )}
     </div>
   );
 };

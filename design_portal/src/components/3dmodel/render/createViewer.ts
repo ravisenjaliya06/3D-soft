@@ -5,6 +5,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { buildCeiling, CeilingMode } from './falseCeiling';
 import { createMover, Mover, stepMovers } from './movers';
 
 export interface ViewStart {
@@ -131,6 +132,19 @@ export function createViewer(mount: HTMLElement, root: THREE.Object3D, start?: V
   ceiling.visible = false;
   view.add(ceiling);
 
+  // Room ceiling (plain or false ceiling with cove light), on top of the walls.
+  const wallTop = walls.reduce(
+    (top, w) => Math.max(top, new THREE.Box3().setFromObject(w.group).max.y),
+    -Infinity
+  );
+  const roomCeiling = walls.length ? buildCeiling(root, wallTop) : null;
+  if (roomCeiling) view.add(roomCeiling.group);
+  /** Lamps sit on the ceiling when one is shown, else where they were. */
+  const placeLamps = () => {
+    const y = roomCeiling?.lampY;
+    ceiling.position.y = y == null ? 0 : y - ceilingY;
+  };
+
   /** Day: daylight from outside. Night: dark outside; the room is lit by its ceiling lamps. */
   const applyLight = (mode: 'day' | 'night', lampsOn: boolean) => {
     const day = mode === 'day';
@@ -142,6 +156,7 @@ export function createViewer(mount: HTMLElement, root: THREE.Object3D, start?: V
     sun.castShadow = day;
     ceiling.visible = lampsOn;
     lamps.forEach((lamp) => (lamp.intensity = lampsOn ? (day ? 2.5 : 6) / lamps.length ** 0.5 : 0));
+    roomCeiling?.setNight(!day);
   };
 
   const eye = new THREE.PerspectiveCamera(start?.fov || 45, width / height, 0.05, 500);
@@ -189,6 +204,7 @@ export function createViewer(mount: HTMLElement, root: THREE.Object3D, start?: V
     walls.forEach(({ group, center: at, outward }) => {
       group.visible = toEye.copy(eye.position).sub(at).dot(outward) <= 0;
     });
+    roomCeiling?.follow(eye.position.y);
     composer.render();
     if (busy) request();
   };
@@ -263,6 +279,13 @@ export function createViewer(mount: HTMLElement, root: THREE.Object3D, start?: V
       applyLight(mode, lampsOn);
       request();
     },
+    /** True when the model has rooms (walls and floor) to put a ceiling on. */
+    hasCeiling: !!roomCeiling,
+    setCeiling(mode: CeilingMode, coveLight: boolean) {
+      roomCeiling?.set(mode, coveLight);
+      placeLamps();
+      request();
+    },
     /** The current view as a JPEG, `longSide` pixels on its longer edge (e.g. 1920 HD, 3840 4K). */
     capture(longSide: number): Promise<Blob | null> {
       const w0 = mount.clientWidth || 1;
@@ -306,6 +329,7 @@ export function createViewer(mount: HTMLElement, root: THREE.Object3D, start?: V
       lamps.forEach((lamp) => lamp.shadow.dispose());
       lampDisc.dispose();
       lampGlow.dispose();
+      roomCeiling?.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       renderer.domElement.remove();

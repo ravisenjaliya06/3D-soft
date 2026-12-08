@@ -9,6 +9,8 @@ import {
   LuFileDown,
   LuLayers,
   LuLoaderCircle,
+  LuSheet,
+  LuTag,
   LuTriangleAlert,
   LuWrench,
   LuX,
@@ -17,7 +19,9 @@ import { useSelector } from 'react-redux';
 import { getThreeDViewOnly } from '../design/sceneSingleton';
 import { MeshObjectData } from '../sceneCreator/interface';
 import { RootState, store } from '../store';
+import { buildBoq, downloadBoqExcel, downloadBoqPdf } from '../utils/boq';
 import { buildEstimate, cutListCsv, DEFAULT_SHEET } from '../utils/estimate';
+import { downloadLabelsPdf, panelParts } from '../utils/labelsPdf';
 import {
   downloadQuotationPdf,
   QuotationCompany,
@@ -196,6 +200,74 @@ export default function EstimatePanel() {
     } catch (err) {
       console.error('Quotation PDF failed:', err);
       notify('Could not create the quotation. Please try again.');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  /** BOQ: one line per cabinet plus material summary, as Excel or PDF. */
+  const handleBoq = async (format: 'xlsx' | 'pdf') => {
+    const designId = gettingDesignID();
+    if (!designId || downloading) return;
+    setDownloading(true);
+    try {
+      const [designRes, orgRes] = await Promise.all([
+        commonService.get(API_ENDPOINT.GET_DESIGN_DETAILS(designId)).catch(() => null),
+        commonService.get(API_ENDPOINT.GET_ORGANIZATION_DETAILS).catch(() => null),
+      ]);
+      const d = (designRes?.status === 200 ? designRes.data : {}) as Record<string, string>;
+      const o = (orgRes?.status === 200 ? orgRes.data : {}) as Record<string, string>;
+      const info = {
+        companyName: o.company_name || o.display_name,
+        designName: d.design_name,
+        customerName: d.customer_name || d.customer_company,
+        number: d.project_code || `D-${designId.slice(0, 6).toUpperCase()}`,
+      };
+      const boq = buildBoq(objects, sheet, options);
+      if (format === 'xlsx') downloadBoqExcel(boq, info);
+      else downloadBoqPdf(boq, info);
+    } catch (err) {
+      console.error('BOQ failed:', err);
+      notify('Could not create the BOQ. Please try again.');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  /** Stickers for every board part: size, material, edge banding and a QR code. */
+  const handleLabels = async () => {
+    const designId = gettingDesignID();
+    if (!designId || downloading) return;
+    setDownloading(true);
+    try {
+      const res = await commonService.get(API_ENDPOINT.GET_DESIGN_DETAILS(designId)).catch(() => null);
+      const d = (res?.status === 200 ? res.data : {}) as Record<string, string>;
+      // Let the button show "Preparing" before the QR codes are drawn.
+      await new Promise((r) => setTimeout(r, 30));
+      const number = d.project_code || `D-${designId.slice(0, 6).toUpperCase()}`;
+      const done = downloadLabelsPdf(objects, {
+        designName: d.design_name,
+        customerName: d.customer_name,
+        number,
+      });
+      if (!done) notify('No board parts to label yet.');
+      // The printed parts become the list the shop floor scans (Production → Track).
+      else
+        commonService
+          .put(API_ENDPOINT.PRODUCTION_PARTS(designId), {
+            project_number: number,
+            parts: panelParts(objects).map((p) => ({
+              no: p.no,
+              name: p.name,
+              cabinet: p.cabinet,
+              size: `${p.length} x ${p.width} x ${p.thickness}`,
+              material: p.material,
+            })),
+          })
+          .catch((err: unknown) => console.error('Saving production parts failed:', err));
+    } catch (err) {
+      console.error('Labels PDF failed:', err);
+      notify('Could not create the labels. Please try again.');
     } finally {
       setDownloading(false);
     }
@@ -463,6 +535,22 @@ export default function EstimatePanel() {
             </button>
           )}
 
+          {tab === 'cut' && estimate.cutList.length > 0 && (
+            <button
+              type="button"
+              className={styles.download}
+              onClick={handleLabels}
+              disabled={downloading}
+            >
+              {downloading ? (
+                <LuLoaderCircle className={styles.spin} aria-hidden="true" />
+              ) : (
+                <LuTag aria-hidden="true" />
+              )}
+              {downloading ? 'Preparing labels…' : 'Download panel labels (PDF)'}
+            </button>
+          )}
+
           {tab === 'price' && !isEmpty && (
             <button
               type="button"
@@ -477,6 +565,29 @@ export default function EstimatePanel() {
               )}
               {downloading ? 'Preparing quotation…' : 'Download quotation (PDF)'}
             </button>
+          )}
+
+          {tab === 'price' && !isEmpty && (
+            <div className={styles.boqRow}>
+              <button
+                type="button"
+                className={styles.download}
+                onClick={() => handleBoq('xlsx')}
+                disabled={downloading}
+              >
+                <LuSheet aria-hidden="true" />
+                BOQ (Excel)
+              </button>
+              <button
+                type="button"
+                className={styles.download}
+                onClick={() => handleBoq('pdf')}
+                disabled={downloading}
+              >
+                <LuFileDown aria-hidden="true" />
+                BOQ (PDF)
+              </button>
+            </div>
           )}
 
           {tab === 'price' && !isEmpty && (

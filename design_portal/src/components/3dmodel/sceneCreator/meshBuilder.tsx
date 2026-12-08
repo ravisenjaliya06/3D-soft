@@ -21,6 +21,7 @@ import {
   TEXTURE_GRAIN,
 } from './interface';
 import { syncFrontShadow } from './frontShadow';
+import { hingeCount } from './hardwareRules';
 import { OPENING_PART, openingParts, wallGeometry, wallUnits } from './openings';
 import { BandingTool } from './tools/bandingTool';
 import { GroovingTool } from './tools/groovingTool';
@@ -1032,9 +1033,9 @@ export class MeshBuilder {
     const isVertical =
       openDirection === DIRECTION_TYPES.LEFT || openDirection === DIRECTION_TYPES.RIGHT;
 
-    const standardDistance = 1000;
     const relevantDimension = isVertical ? doorHeight : doorWidth;
-    const numHinges = Math.max(2, Math.ceil(relevantDimension / standardDistance) + 1);
+    // Same count as the estimate / BOQ.
+    const numHinges = hingeCount(relevantDimension);
 
     const startPos = -relevantDimension / 2 + margin;
     const endPos = relevantDimension / 2 - margin;

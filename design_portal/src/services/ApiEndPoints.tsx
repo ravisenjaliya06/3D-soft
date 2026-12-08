@@ -2,6 +2,7 @@ export const API_ENDPOINT = {
   //GET
   GET_DESIGNS: 'design/',
   GET_MATERIAL: 'material/',
+  IMPORT_MATERIAL_PRICES: 'material/prices/import/',
   GET_USER_DETAILS: 'user/',
   GET_ORGANIZATION_USERS: 'user/organization/users/',
   GET_ORGANIZATION_DETAILS: 'user/organization/details/',
@@ -42,6 +43,11 @@ export const API_ENDPOINT = {
   CREATE_MATERIAL_CATALOG: 'material/catalog/',
   CREATE_COMPANY: 'material/company/',
   CREATE_WORKORDER: 'mes_portal/work_order/',
+  PRODUCTION_LIST: 'mes_portal/production/',
+  PRODUCTION_DETAIL: (designID: string) => `mes_portal/production/${designID}/`,
+  PRODUCTION_PARTS: (designID: string) => `mes_portal/production/${designID}/parts/`,
+  PRODUCTION_SCAN: (designID: string) => `mes_portal/production/${designID}/scan/`,
+  PRODUCTION_DELIVERY: (designID: string) => `mes_portal/production/${designID}/delivery/`,
   CREATE_MATERIAL_WITHOUT_CATALOG: 'material/catalog/design/',
   CREATE_CATALOGS: 'design/catalogs/',
   CREATE_LIBRARY_CATALOGS: (is_library: boolean, is_catalog?: boolean) => {
