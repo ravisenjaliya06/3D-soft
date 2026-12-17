@@ -88,7 +88,10 @@ def _when(value: object) -> Optional[datetime]:
     """ISO date-time from the form, made time-zone aware; None when empty."""
     if not value:
         return None
-    parsed = parse_datetime(str(value))
+    try:
+        parsed = parse_datetime(str(value))
+    except ValueError:  # right shape, impossible date such as month 13
+        return None
     if parsed and timezone.is_naive(parsed):
         parsed = timezone.make_aware(parsed)
     return parsed

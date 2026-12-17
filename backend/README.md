@@ -82,7 +82,7 @@ To run your test cases, use the following command:
 pipenv run pytest
 ```
 
-This command will execute all the tests in Bravento project.
+This command will execute all the tests in Phinx project.
 
 ### Check Test Coverage
 

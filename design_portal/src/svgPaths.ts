@@ -67,8 +67,8 @@ export const BACK_LOGIN_ICON_SVG = {
   back_login_icon: '/assets/back-login-icon.svg',
 };
 
-export const BREVENTO_BACKGROUND_LOGO_SVG = {
-  brevento_background_logo: '/assets/brevento-background-logo.svg',
+export const PHINX_BACKGROUND_LOGO_SVG = {
+  phinx_background_logo: '/assets/phinx-background-logo.svg',
 };
 
 export const CATALOG = {
@@ -356,7 +356,7 @@ export const TEMPLATE = {
 
 export const TITLELOGO_SVG = {
   titleLogo: '/assets/titleLogo.svg',
-  headerbraventologo: '/assets/headerbraventologo.svg',
+  headerphinxlogo: '/assets/headerphinxlogo.svg',
   phinxLogo: '/assets/phinx/phinx-logo.svg',
   phinxLogoLight: '/assets/phinx/phinx-logo-light.svg',
   phinxMark: '/assets/phinx/phinx-mark.svg',
@@ -494,7 +494,7 @@ export const assets = {
   ..._3DMODEL,
   ...ARROW_SVG,
   ...BACK_LOGIN_ICON_SVG,
-  ...BREVENTO_BACKGROUND_LOGO_SVG,
+  ...PHINX_BACKGROUND_LOGO_SVG,
   ...CATALOG,
   ...CATALOGMANAGER,
   ...CREATEICON_SVG,

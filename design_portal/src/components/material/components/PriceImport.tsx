@@ -304,7 +304,8 @@ export const PriceImport: React.FC<PriceImportProps> = ({ onApplied }) => {
                 onClick={handleApply}
                 disabled={busy || !result?.updated.length}
               >
-                Apply {result?.updated.length ? `${result.updated.length} ` : ''}price changes
+                Apply {result?.updated.length ? `${result.updated.length} ` : ''}price{' '}
+                {result?.updated.length === 1 ? 'change' : 'changes'}
               </button>
             </div>
           </div>

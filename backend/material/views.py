@@ -1,4 +1,5 @@
 # Python imports
+import math
 from typing import Optional
 
 # Django imports
@@ -107,7 +108,7 @@ def _price_number(value: object) -> Optional[float]:
         number = float(text)
     except ValueError:
         return None
-    return number if number >= 0 else None
+    return number if math.isfinite(number) and number >= 0 else None
 
 
 PRICE_FIELDS = ("sell_price", "default_cost", "default_tax_rate")
