@@ -208,9 +208,9 @@ button {
 }
 
 /* ─────────────────────────────────────────────────────────────
-   React Toastify (global) – Bravento style
+   React Toastify (global) – Phinx style
    ───────────────────────────────────────────────────────────── */
-.bravento-toast-container {
+.phinx-toast-container {
   width: min(420px, calc(100vw - 24px));
   margin-top: 12px;
   z-index: 2147483647;
@@ -733,7 +733,7 @@ button {
   transform: translateY(-1px);
 }
 
-.bravento-toast.Toastify__toast,
+.phinx-toast.Toastify__toast,
 .bv-editor .Toastify__toast {
   min-height: 0;
   padding: 0.85rem 1rem;
@@ -747,27 +747,27 @@ button {
   box-shadow: var(--bv-shadow-lg);
 }
 
-.bravento-toast.Toastify__toast--error,
+.phinx-toast.Toastify__toast--error,
 .bv-editor .Toastify__toast--error {
   border-left-color: var(--bv-danger);
 }
 
-.bravento-toast.Toastify__toast--success,
+.phinx-toast.Toastify__toast--success,
 .bv-editor .Toastify__toast--success {
   border-left-color: var(--bv-success);
 }
 
-.bravento-toast.Toastify__toast--warning,
+.phinx-toast.Toastify__toast--warning,
 .bv-editor .Toastify__toast--warning {
   border-left-color: var(--bv-warning);
 }
 
-.bravento-toast.Toastify__toast--info,
+.phinx-toast.Toastify__toast--info,
 .bv-editor .Toastify__toast--info {
   border-left-color: var(--bv-primary);
 }
 
-.bravento-toast-body.Toastify__toast-body,
+.phinx-toast-body.Toastify__toast-body,
 .bv-editor .Toastify__toast-body {
   margin: 0;
   padding: 0;
@@ -778,18 +778,18 @@ button {
   color: var(--bv-text);
 }
 
-.bravento-toast .Toastify__close-button,
+.phinx-toast .Toastify__close-button,
 .bv-editor .Toastify__close-button {
   color: var(--bv-text-muted);
   opacity: 0.8;
 }
 
-.bravento-toast .Toastify__close-button:hover,
+.phinx-toast .Toastify__close-button:hover,
 .bv-editor .Toastify__close-button:hover {
   opacity: 1;
 }
 
-.bravento-toast-progress.Toastify__progress-bar,
+.phinx-toast-progress.Toastify__progress-bar,
 .bv-editor .Toastify__progress-bar {
   height: 3px;
   background: var(--bv-accent);
@@ -797,11 +797,11 @@ button {
 }
 
 @media (max-width: 520px) {
-  .bravento-toast-container {
+  .phinx-toast-container {
     width: calc(100vw - 16px);
     margin-top: 8px;
   }
-  .bravento-toast.Toastify__toast {
+  .phinx-toast.Toastify__toast {
     padding: 0.8rem 0.9rem;
     border-radius: 12px;
   }

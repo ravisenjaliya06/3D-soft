@@ -32,7 +32,7 @@
     #b91c1c 100%
   );
   background-size: 250% 100%;
-  animation: bravento-banner-shimmer 8s linear infinite;
+  animation: phinx-banner-shimmer 8s linear infinite;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -91,7 +91,7 @@
   box-shadow:
     0 0 0 3px rgba(255, 255, 255, 0.7),
     0 4px 12px rgba(0, 0, 0, 0.4);
-  animation: bravento-banner-glow 1.4s ease-in-out infinite;
+  animation: phinx-banner-glow 1.4s ease-in-out infinite;
   display: inline-block;
 }
 
@@ -111,11 +111,11 @@
 
 .sparkle {
   font-size: 28px;
-  animation: bravento-banner-pulse 1.3s ease-in-out infinite;
+  animation: phinx-banner-pulse 1.3s ease-in-out infinite;
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4));
 }
 
-@keyframes bravento-banner-shimmer {
+@keyframes phinx-banner-shimmer {
   0% {
     background-position: 0% 50%;
   }
@@ -124,7 +124,7 @@
   }
 }
 
-@keyframes bravento-banner-pulse {
+@keyframes phinx-banner-pulse {
   0%,
   100% {
     transform: scale(1) rotate(0deg);
@@ -138,7 +138,7 @@
 
 /* The pill grows and gets a softer outer glow — most eye-catching element.
    Glow tinted red to match the new pill background. */
-@keyframes bravento-banner-glow {
+@keyframes phinx-banner-glow {
   0%,
   100% {
     box-shadow:

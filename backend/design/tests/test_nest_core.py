@@ -284,7 +284,7 @@ class NestCoreTestCase(APIBaseTestCase):
         items = service.optimize(files, company_name="my company")
         self.assertTrue(items[0][KEY_UNIQUE_ID].startswith("MC"))
 
-        items = service.optimize(files, company_name="Bravento")
+        items = service.optimize(files, company_name="Phinx")
         self.assertTrue(items[0][KEY_UNIQUE_ID].startswith("BR"))
 
     def test_optimize_retry_packing_failure(self: "NestCoreTestCase") -> None:

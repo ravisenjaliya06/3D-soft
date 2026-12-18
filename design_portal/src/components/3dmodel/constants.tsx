@@ -12,5 +12,5 @@ export const TEXTURES_URLS = {
   },
 };
 
-export const GLB_CACHE_NAME = 'bravento-glb-cache-v2';
-export const TEXTURE_CACHE_NAME = 'bravento-texture-cache-v1';
+export const GLB_CACHE_NAME = 'phinx-glb-cache-v2';
+export const TEXTURE_CACHE_NAME = 'phinx-texture-cache-v1';

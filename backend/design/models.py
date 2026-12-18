@@ -101,7 +101,7 @@ class Design(models.Model):
         null=True,
         blank=True,
         unique=True,
-        help_text="Auto-generated readable project ID, e.g. BRV-2026-0001",
+        help_text="Auto-generated readable project ID, e.g. PHX-2026-0001",
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -114,7 +114,7 @@ class Design(models.Model):
 
             for _ in range(10):
                 last_code = (
-                    Design.objects.filter(project_code__startswith=f"BRV-{year}-")
+                    Design.objects.filter(project_code__startswith=f"PHX-{year}-")
                     .aggregate(max_code=Max("project_code"))
                     .get("max_code")
                 )
@@ -123,7 +123,7 @@ class Design(models.Model):
                 if last_code:
                     next_number = int(last_code.split("-")[-1]) + 1
 
-                self.project_code = f"BRV-{year}-{next_number:04d}"
+                self.project_code = f"PHX-{year}-{next_number:04d}"
 
                 try:
                     super().save(*args, **kwargs)

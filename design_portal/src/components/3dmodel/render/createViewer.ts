@@ -199,6 +199,12 @@ export function createViewer(mount: HTMLElement, root: THREE.Object3D, start?: V
       else busy = true;
     }
     last = busy ? now : 0;
+    // The camera stays above the floor.
+    const lowest = (empty ? 0 : bounds.min.y) + 0.15;
+    if (eye.position.y < lowest) {
+      eye.position.y = lowest;
+      eye.lookAt(controls.target);
+    }
     // A wall between you and the room is not drawn, so you can look in.
     const toEye = new THREE.Vector3();
     walls.forEach(({ group, center: at, outward }) => {

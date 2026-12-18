@@ -66,9 +66,9 @@ export default function MyApp({ Component, pageProps }: AppProps) {
                 draggable
                 newestOnTop
                 theme="dark"
-                className="bravento-toast-container"
-                toastClassName="bravento-toast"
-                progressClassName="bravento-toast-progress"
+                className="phinx-toast-container"
+                toastClassName="phinx-toast"
+                progressClassName="phinx-toast-progress"
                 style={{ zIndex: 2147483647 }}
               />
               {!isDesignPage && !isMaterialPage && !isCatalogPage && is2dPage && (

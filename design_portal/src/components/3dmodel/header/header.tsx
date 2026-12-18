@@ -870,7 +870,12 @@ const Header: React.FC<HeaderProps> = ({ router, design3D }) => {
 
           <div
             className={`${styles.nestingbutton} ${styles.renderButton}`}
-            onClick={() => design3D && setIsRenderViewOpen(true)}
+            onClick={() =>
+              // The 2D plan has no 3D scene, so there is nothing to render yet.
+              design3D
+                ? setIsRenderViewOpen(true)
+                : toast.info('Switch to 3D (bottom bar) to open the Render View.')
+            }
             title="See the design with real light and shadows"
           >
             <LuBox aria-hidden="true" />

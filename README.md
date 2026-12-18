@@ -1,4 +1,4 @@
-# Bravento
+# Phinx
 
 1. **Clone Project**:
 

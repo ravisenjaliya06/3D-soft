@@ -1,6 +1,6 @@
-# Bravento Design Portal - AI Assistant Rules
+# Phinx Design Portal - AI Assistant Rules
 
-These rules establish the strict architectural boundaries and required patterns for AI agents working on the Bravento 3D engine. Include these rules in your `.cursorrules` file or AI prompt instructions to ensure future AI instances have full context.
+These rules establish the strict architectural boundaries and required patterns for AI agents working on the Phinx 3D engine. Include these rules in your `.cursorrules` file or AI prompt instructions to ensure future AI instances have full context.
 
 ## 1. General Working Rules
 - **TypeScript & React**: Write modern React code using hooks and functional components. Avoid `any` types where possible. Always check for nullable properties before accessing deep properties.
